@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funis — Postype</title>
+<link rel="stylesheet" href="/static/admin/css/style.css?v=20260528e">
+</head>
+<body>
+<div class="shell">
+  <%- include('../partials/sidebar', { ativo: 'funis' }) %>
+  <div class="main">
+    <div class="toolbar">
+      <div>
+        <div class="page-title">Funis</div>
+        <div class="page-sub">Cada funil = uma video chamada + uma pagina de vendas.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="/admin/funis/novo?tipo=completo" class="btn btn-primary">+ Com videochamada</a>
+        <a href="/admin/funis/novo?tipo=pagina" class="btn btn-ghost">+ So pagina de vendas</a>
+      </div>
+    </div>
+
+    <% if (!funis.length) { %>
+      <div class="card empty">Nenhum funil ainda. Clique em <strong>+ Novo funil</strong> para comecar.</div>
+    <% } else { %>
+    <div class="card" style="padding:6px">
+      <table class="table">
+        <thead>
+          <tr><th>Funil</th><th>Modelo</th><th>Link publico</th><th>Status</th><th>Acoes</th></tr>
+        </thead>
+        <tbody>
+        <% funis.forEach(function(f){ %>
+          <tr>
+            <td>
+              <strong><%= f.nome %></strong><br>
+              <span class="pill <%= f.tipo === 'pagina' ? 'pill-off' : 'pill-on' %>" style="margin-top:5px">
+                <%= f.tipo === 'pagina' ? 'So pagina' : 'Com videochamada' %>
+              </span>
+            </td>
+            <td><%= f.tipo === 'pagina' ? '—' : (f.model_name || '—') %></td>
+            <td>
+              <div class="linkbox" style="margin-bottom:6px">
+                <code class="lnk" data-slug="<%= f.slug %>">/f/<%= f.slug %></code>
+                <button type="button" class="btn btn-ghost btn-sm copy-btn" data-slug="<%= f.slug %>">Copiar</button>
+              </div>
+              <div class="linkbox">
+                <code class="lnk-uv" data-slug="<%= f.slug %>" style="background:rgba(232,38,91,.08);color:var(--accent2);border:1px dashed rgba(232,38,91,.3)">/f/<%= f.slug %>/ultima-vaga</code>
+                <button type="button" class="btn btn-ghost btn-sm copy-btn-uv" data-slug="<%= f.slug %>" title="Link para reenviar pra leads com checkout abandonado">Copiar recovery</button>
+              </div>
+            </td>
+            <td>
+              <% if (f.ativo) { %><span class="pill pill-on">Ativo</span>
+              <% } else { %><span class="pill pill-off">Inativo</span><% } %>
+            </td>
+            <td>
+              <div class="row-actions">
+                <a href="/admin/funis/<%= f.id %>" class="btn btn-ghost btn-sm">Editar</a>
+                <a href="/admin/dashboard?funil=<%= f.id %>" class="btn btn-ghost btn-sm">Metricas</a>
+                <form method="POST" action="/admin/funis/<%= f.id %>/toggle">
+                  <button class="btn btn-ghost btn-sm"><%= f.ativo ? 'Pausar' : 'Ativar' %></button>
+                </form>
+                <form method="POST" action="/admin/funis/<%= f.id %>/duplicar">
+                  <button class="btn btn-ghost btn-sm">Duplicar</button>
+                </form>
+                <form method="POST" action="/admin/funis/<%= f.id %>/excluir"
+                      onsubmit="return confirm('Excluir este funil e todas as metricas dele?')">
+                  <button class="btn btn-danger btn-sm">Excluir</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </div>
+</div>
+<script>
+  // mostra a URL completa
+  document.querySelectorAll('.lnk').forEach(function(el){
+    el.textContent = location.origin + '/f/' + el.dataset.slug;
+  });
+  document.querySelectorAll('.lnk-uv').forEach(function(el){
+    el.textContent = location.origin + '/f/' + el.dataset.slug + '/ultima-vaga';
+  });
+  document.querySelectorAll('.copy-btn').forEach(function(b){
+    b.addEventListener('click', function(){
+      var url = location.origin + '/f/' + b.dataset.slug;
+      navigator.clipboard.writeText(url).then(function(){
+        var t = b.textContent; b.textContent = 'Copiado!';
+        setTimeout(function(){ b.textContent = t; }, 1500);
+      });
+    });
+  });
+  document.querySelectorAll('.copy-btn-uv').forEach(function(b){
+    b.addEventListener('click', function(){
+      var url = location.origin + '/f/' + b.dataset.slug + '/ultima-vaga';
+      navigator.clipboard.writeText(url).then(function(){
+        var t = b.textContent; b.textContent = 'Copiado!';
+        setTimeout(function(){ b.textContent = t; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>

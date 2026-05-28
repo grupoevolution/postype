@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — Postype</title>
+<link rel="stylesheet" href="/static/admin/css/style.css?v=20260528e">
+</head>
+<body>
+<div class="shell">
+  <%- include('../partials/sidebar', { ativo: 'dashboard' }) %>
+  <div class="main">
+
+    <div class="dash-header">
+      <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-sub">Horario de Brasilia (BRT) · Atualizado agora</div>
+      </div>
+    </div>
+
+    <% if (!funis.length) { %>
+      <div class="card empty">Crie um funil primeiro para ver metricas.</div>
+    <% } else { %>
+
+    <form method="GET" action="/admin/dashboard" class="filter-bar" id="filtros">
+      <div class="fb-group">
+        <label class="fb-lbl">Funil</label>
+        <select name="funil" onchange="this.form.submit()">
+          <% funis.forEach(function(f){ %>
+            <option value="<%= f.id %>" <%= String(f.id) === String(funilId) ? 'selected' : '' %>><%= f.nome %></option>
+          <% }) %>
+        </select>
+      </div>
+
+      <div class="fb-group fb-tabs">
+        <label class="fb-lbl">Periodo</label>
+        <div class="tabs">
+          <% var per = [['hoje','Hoje'],['ontem','Ontem'],['7d','7 dias'],['30d','30 dias'],['mes','Mes'],['tudo','Tudo']]; %>
+          <% per.forEach(function(p){ %>
+            <a class="tab <%= p[0] === periodo ? 'tab-on' : '' %>" href="?funil=<%= funilId %>&periodo=<%= p[0] %><%= compararAtivo ? '' : '&comparar=0' %>"><%= p[1] %></a>
+          <% }) %>
+          <a class="tab <%= periodo === 'custom' ? 'tab-on' : '' %>" href="javascript:void(0)" onclick="document.getElementById('customRange').style.display='flex'">Custom</a>
+        </div>
+      </div>
+
+      <div class="fb-group">
+        <label class="fb-lbl">Comparativo</label>
+        <label class="switch">
+          <input type="checkbox" id="chkComparar" <%= compararAtivo ? 'checked' : '' %> onclick="(function(){var u=new URL(location.href);if(u.searchParams.get('comparar')==='0'){u.searchParams.delete('comparar')}else{u.searchParams.set('comparar','0')}location.href=u.toString();})()">
+          <span class="switch-slider"></span>
+          <span class="switch-lbl">Comparar com periodo anterior</span>
+        </label>
+      </div>
+
+      <input type="hidden" name="periodo" value="<%= periodo %>">
+
+      <div id="customRange" style="display:<%= periodo==='custom' ? 'flex' : 'none' %>;gap:8px;align-items:center;flex-basis:100%;margin-top:8px">
+        <input type="date" name="from" value="<%= fromCustom %>" style="width:auto">
+        <span style="color:var(--soft)">ate</span>
+        <input type="date" name="to" value="<%= toCustom %>" style="width:auto">
+        <button class="btn btn-primary btn-sm" type="submit">Aplicar</button>
+      </div>
+    </form>
+
+    <% if (utm.utm_source || utm.utm_medium || utm.utm_campaign || utm.utm_content) { %>
+      <div class="utm-active">
+        Filtrando UTM:
+        <% ['utm_source','utm_medium','utm_campaign','utm_content'].forEach(function(k){ if(utm[k]) { %>
+          <span class="utm-pill"><b><%= k %>:</b> <%= utm[k] %></span>
+        <% } }) %>
+        <a class="utm-clear" href="?funil=<%= funilId %>&periodo=<%= periodo %>">× Limpar</a>
+      </div>
+    <% } %>
+
+    <% if (!dash) { %>
+      <div class="card empty">Funil nao encontrado.</div>
+    <% } else {
+      var m = dash.m;
+      var vendas = dash.vendas;
+      var cvr = dash.cvr;
+      var horas = dash.horas;
+      var ehPagina = funilSel.tipo === 'pagina';
+      function pct(x, base){ return base > 0 ? Math.round(x / base * 100) : 0; }
+      function pctF(x, base){ return base > 0 ? (x / base * 100).toFixed(1) : '0.0'; }
+      function classeConv(p){ return p >= 70 ? 'conv-ok' : (p >= 40 ? 'conv-mid' : 'conv-bad'); }
+      function brl(c){ return 'R$ ' + (c/100).toFixed(2).replace('.',','); }
+      function num(n){ return n.toLocaleString('pt-BR'); }
+      function delta(atual, ant){
+        if (!ant && !atual) return null;
+        if (!ant) return { tipo: 'novo', valor: 'novo', abs: atual };
+        var d = atual - ant;
+        var p = ant > 0 ? Math.round(d / ant * 100) : 0;
+        return { tipo: d > 0 ? 'up' : (d < 0 ? 'down' : 'flat'), valor: (d >= 0 ? '+' : '') + p + '%', abs: d };
+      }
+      function renderDelta(d){
+        if (!d) return '';
+        var cls = 'delta delta-' + d.tipo;
+        var arrow = d.tipo === 'up' ? '▲' : (d.tipo === 'down' ? '▼' : '•');
+        return '<span class="'+cls+'">'+arrow+' '+d.valor+'</span>';
+      }
+
+      var totalCliquesUniq = m.click_vip_uniq + m.click_basico_uniq + m.click_downsell_uniq;
+      var totalCliquesAnt = dash.comparativo ? (dash.comparativo.m.click_vip_uniq + dash.comparativo.m.click_basico_uniq + dash.comparativo.m.click_downsell_uniq) : 0;
+    %>
+
+    <% if (dash.comparativo) { %>
+      <div class="periodo-info">
+        <span class="pi-now"><b><%= dash.range.fromBR %></b> → <b><%= dash.range.toBR %></b></span>
+        <span class="pi-sep">vs</span>
+        <span class="pi-prev"><b><%= dash.comparativo.fromBR %></b> → <b><%= dash.comparativo.toBR %></b></span>
+      </div>
+    <% } else if (dash.range.fromBR) { %>
+      <div class="periodo-info">
+        <span class="pi-now"><b><%= dash.range.fromBR %></b> → <b><%= dash.range.toBR %></b></span>
+      </div>
+    <% } %>
+
+    <!-- ═══ HERO: VISAO GERAL DA CONVERSAO ═══ -->
+    <%
+      var convAcessoCompra = pctF(vendas.total.aprovadas, m.view);
+      var convAcessoClique = pctF(totalCliquesUniq, m.view);
+      var convCliqueCompra = pctF(vendas.total.aprovadas, totalCliquesUniq);
+      // verde >=5%, branco/neutro 1-5%, vermelho <1%
+      function corConv(p){ p = parseFloat(p); if (p >= 5) return '#35c96a'; if (p < 1) return '#ff6b6b'; return ''; }
+      function corBorda(p){ p = parseFloat(p); if (p >= 5) return '#35c96a'; if (p < 1) return '#ff6b6b'; return '#a5a5b8'; }
+    %>
+    <div class="hero-conv">
+      <div class="hero-flow">
+        <!-- Bloco 1: visitas -->
+        <div class="hero-step hero-step-base">
+          <div class="hero-num"><%= num(m.view) %></div>
+          <div class="hero-lbl">Acessaram o funil</div>
+        </div>
+
+        <!-- Conector 1 (so a linha) -->
+        <div class="hero-arrow"><div class="hero-arrow-line"></div></div>
+
+        <!-- Bloco 2: cliques (com % flutuante em cima) -->
+        <div class="hero-step hero-step-mid">
+          <div class="hero-pct-floating" style="color:<%= corBorda(convAcessoClique) %>;border-color:<%= corBorda(convAcessoClique) %>">
+            <%= convAcessoClique %>%
+            <span class="hero-pct-lbl">clicaram</span>
+          </div>
+          <div class="hero-num"><%= num(totalCliquesUniq) %></div>
+          <div class="hero-lbl">Clicaram em um plano</div>
+        </div>
+
+        <!-- Conector 2 -->
+        <div class="hero-arrow"><div class="hero-arrow-line"></div></div>
+
+        <!-- Bloco 3: vendas (com % flutuante em cima) -->
+        <div class="hero-step hero-step-win">
+          <div class="hero-pct-floating" style="color:<%= corBorda(convCliqueCompra) %>;border-color:<%= corBorda(convCliqueCompra) %>">
+            <%= convCliqueCompra %>%
+            <span class="hero-pct-lbl">compraram</span>
+          </div>
+          <div class="hero-num"><%= num(vendas.total.aprovadas) %></div>
+          <div class="hero-lbl">Compraram</div>
+          <div class="hero-lbl-vlr"><%= brl(vendas.total.aprovadas_valor) %></div>
+        </div>
+      </div>
+
+      <!-- Bottom: conversao geral centralizada -->
+      <div class="hero-bottom">
+        <div class="hero-big">
+          <div class="hero-big-lbl">Conversao geral · acesso → venda</div>
+          <div class="hero-big-num"<% if (corConv(convAcessoCompra)) { %> style="color:<%= corConv(convAcessoCompra) %>"<% } %>><%= convAcessoCompra %>%</div>
+          <div class="hero-big-sub">
+            <b><%= num(vendas.total.aprovadas) %></b> compras em <b><%= num(m.view) %></b> visitas
+            <% if (dash.comparativo) {
+                 var convAnt = dash.comparativo.m.view > 0 ? (dash.comparativo.vendas.total.aprovadas / dash.comparativo.m.view * 100) : 0;
+                 var convNow = parseFloat(convAcessoCompra);
+                 var diff = (convNow - convAnt).toFixed(1);
+                 var diffCls = diff >= 0 ? 'delta-up' : 'delta-down';
+                 var arrow = diff >= 0 ? '▲' : '▼';
+            %>
+              <span class="delta <%= diffCls %>" style="margin-left:8px"><%= arrow %> <%= diff >= 0 ? '+' : '' %><%= diff %>pp</span>
+            <% } %>
+          </div>
+        </div>
+
+        <% if (vendas.total.aprovadas > 0 && m.view > 0) { %>
+        <div class="hero-stats-inline">
+          <span class="hsi-item"><span class="hsi-lbl">Ticket medio</span><b><%= brl(Math.round(vendas.total.aprovadas_valor / vendas.total.aprovadas)) %></b></span>
+          <span class="hsi-sep">·</span>
+          <span class="hsi-item"><span class="hsi-lbl">Receita/visita</span><b><%= brl(Math.round(vendas.total.aprovadas_valor / m.view)) %></b></span>
+          <% if (totalCliquesUniq > 0) { %>
+          <span class="hsi-sep">·</span>
+          <span class="hsi-item"><span class="hsi-lbl">Receita/clique</span><b><%= brl(Math.round(vendas.total.aprovadas_valor / totalCliquesUniq)) %></b></span>
+          <% } %>
+        </div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- ═══ KPIs PREMIUM ═══ -->
+    <div class="kpi-grid">
+      <%
+        var kpis = [
+          { label:'Visitas', value:m.view, prev: dash.comparativo ? dash.comparativo.m.view : null, sub:'leads que abriram', color:'#5b8def', icon:'eye' },
+          { label:'Viram planos', value:m.offer, prev: dash.comparativo ? dash.comparativo.m.offer : null, sub:pct(m.offer, m.view)+'% das visitas', color:'#e8265b', icon:'list' },
+          { label:'Clicaram', value:totalCliquesUniq, prev: dash.comparativo ? totalCliquesAnt : null, sub:pct(totalCliquesUniq, m.offer)+'% de quem viu', color:'#d4a843', icon:'cursor' },
+          { label:'Vendas aprovadas', value:vendas.total.aprovadas, prev: dash.comparativo ? dash.comparativo.vendas.total.aprovadas : null, sub:brl(vendas.total.aprovadas_valor), color:'#35c96a', icon:'cash', emph:true }
+        ];
+        kpis.forEach(function(k){
+          var d = k.prev !== null ? delta(k.value, k.prev) : null;
+      %>
+        <div class="kpi-card" style="--accent:<%= k.color %>">
+          <div class="kpi-top">
+            <div class="kpi-label"><%= k.label %></div>
+            <% if (d) { %><%- renderDelta(d) %><% } %>
+          </div>
+          <div class="kpi-value <%= k.emph ? 'kpi-emph' : '' %>"><%= num(k.value) %></div>
+          <div class="kpi-foot"><%= k.sub %></div>
+          <% if (k.prev !== null) { %>
+            <div class="kpi-prev">anterior: <b><%= num(k.prev) %></b></div>
+          <% } %>
+        </div>
+      <% }); %>
+    </div>
+
+    <!-- ═══ COMPARATIVO LADO A LADO (atual vs anterior) ═══ -->
+    <% if (dash.comparativo) { %>
+    <div class="panel">
+      <div class="panel-head">Comparativo de periodos</div>
+      <div class="panel-sub">Quanto cada etapa do funil mudou em relacao ao periodo anterior.</div>
+      <div class="compare-grid">
+        <%
+          var rows = [
+            ['Visitas', m.view, dash.comparativo.m.view],
+            ['Viram planos', m.offer, dash.comparativo.m.offer],
+            ['Sessoes que clicaram', totalCliquesUniq, totalCliquesAnt],
+            ['Clicaram VIP', m.click_vip_uniq, dash.comparativo.m.click_vip_uniq],
+            ['Clicaram Basico', m.click_basico_uniq, dash.comparativo.m.click_basico_uniq],
+            ['Clicaram Downsell', m.click_downsell_uniq, dash.comparativo.m.click_downsell_uniq],
+            ['Vendas aprovadas', vendas.total.aprovadas, dash.comparativo.vendas.total.aprovadas],
+            ['Receita aprovada (R$)', vendas.total.aprovadas_valor/100, dash.comparativo.vendas.total.aprovadas_valor/100]
+          ];
+          var maxRow = 1;
+          rows.forEach(function(r){ if (r[1]>maxRow) maxRow=r[1]; if (r[2]>maxRow) maxRow=r[2]; });
+          rows.forEach(function(r){
+            var atual = r[1], ant = r[2];
+            var d = delta(atual, ant);
+            var pA = maxRow > 0 ? (atual/maxRow*100) : 0;
+            var pB = maxRow > 0 ? (ant/maxRow*100) : 0;
+        %>
+          <div class="cmp-row">
+            <div class="cmp-name"><%= r[0] %></div>
+            <div class="cmp-bars">
+              <div class="cmp-bar-line">
+                <span class="cmp-tag cmp-tag-now">Atual</span>
+                <div class="cmp-bar"><div class="cmp-fill cmp-fill-now" style="width:<%= pA %>%"></div></div>
+                <span class="cmp-num"><%= r[0].includes('R$') ? brl(atual*100) : num(atual) %></span>
+              </div>
+              <div class="cmp-bar-line">
+                <span class="cmp-tag cmp-tag-prev">Anterior</span>
+                <div class="cmp-bar"><div class="cmp-fill cmp-fill-prev" style="width:<%= pB %>%"></div></div>
+                <span class="cmp-num"><%= r[0].includes('R$') ? brl(ant*100) : num(ant) %></span>
+              </div>
+            </div>
+            <div class="cmp-delta"><%- renderDelta(d) %></div>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- ═══ GRAFICO DE BARRAS POR HORA ═══ -->
+    <div class="panel">
+      <div class="panel-head-row">
+        <div>
+          <div class="panel-head">Distribuicao por hora do dia</div>
+          <div class="panel-sub">Identifica horarios de pico. Barras agrupadas por hora de Brasilia.</div>
+        </div>
+        <div class="chart-legend">
+          <span class="lg lg-views"><i></i>Visitas</span>
+          <span class="lg lg-clicks"><i></i>Cliques</span>
+          <span class="lg lg-sales"><i></i>Vendas</span>
+        </div>
+      </div>
+      <%
+        var maxView = 1, maxClick = 1, maxVenda = 1;
+        horas.forEach(function(h){
+          if (h.views > maxView) maxView = h.views;
+          if (h.cliques > maxClick) maxClick = h.cliques;
+          if (h.vendas > maxVenda) maxVenda = h.vendas;
+        });
+        // pico de visitas
+        var picoH = 0;
+        for (var i=1;i<24;i++) if (horas[i].views > horas[picoH].views) picoH = i;
+      %>
+      <div class="chart-container">
+        <!-- eixo Y -->
+        <div class="chart-yaxis">
+          <span><%= maxView %></span>
+          <span><%= Math.round(maxView * .75) %></span>
+          <span><%= Math.round(maxView * .5) %></span>
+          <span><%= Math.round(maxView * .25) %></span>
+          <span>0</span>
+        </div>
+        <!-- linhas de grade -->
+        <div class="chart-grid">
+          <div class="chart-gridline" style="bottom:25%"></div>
+          <div class="chart-gridline" style="bottom:50%"></div>
+          <div class="chart-gridline" style="bottom:75%"></div>
+          <div class="chart-gridline" style="top:0"></div>
+          <div class="chart-gridline chart-gridline-base" style="bottom:0"></div>
+        </div>
+        <!-- barras -->
+        <div class="chart-bars">
+          <% horas.forEach(function(h, idx){
+               var hv = maxView > 0 ? (h.views / maxView * 100) : 0;
+               var hc = maxClick > 0 ? (h.cliques / maxClick * 100) : 0;
+               var hs = maxVenda > 0 ? (h.vendas / maxVenda * 100) : 0;
+               var isPico = (idx === picoH && h.views > 0);
+          %>
+            <div class="chart-col <%= isPico ? 'chart-col-pico' : '' %>" data-tooltip="<%= String(h.h).padStart(2,'0') %>:00 · <%= h.views %> visitas · <%= h.cliques %> cliques · <%= h.vendas %> vendas">
+              <div class="chart-stack">
+                <div class="chart-bar chart-bar-views" style="height:<%= hv %>%"></div>
+                <div class="chart-bar chart-bar-clicks" style="height:<%= hc %>%"></div>
+                <div class="chart-bar chart-bar-sales" style="height:<%= hs %>%"></div>
+              </div>
+              <div class="chart-xlbl"><%= String(h.h).padStart(2,'0') %></div>
+            </div>
+          <% }) %>
+        </div>
+      </div>
+      <div class="chart-insights">
+        <% if (maxView > 0) { %>
+          <div class="insight">
+            <div class="insight-lbl">Horario de pico</div>
+            <div class="insight-val"><%= String(picoH).padStart(2,'0') %>:00</div>
+            <div class="insight-sub"><%= horas[picoH].views %> visitas</div>
+          </div>
+          <%
+            // melhor hora de conversao (cliques/views)
+            var bestConv = -1, bestConvH = -1;
+            horas.forEach(function(h, idx){
+              if (h.views >= 3) {
+                var c = h.cliques / h.views;
+                if (c > bestConv) { bestConv = c; bestConvH = idx; }
+              }
+            });
+          %>
+          <% if (bestConvH >= 0) { %>
+          <div class="insight">
+            <div class="insight-lbl">Melhor conversao</div>
+            <div class="insight-val"><%= String(bestConvH).padStart(2,'0') %>:00</div>
+            <div class="insight-sub"><%= Math.round(bestConv*100) %>% clique/visita</div>
+          </div>
+          <% } %>
+          <%
+            // total no periodo
+            var totalH = horas.reduce(function(a,h){return a+h.views;},0);
+            var totalC = horas.reduce(function(a,h){return a+h.cliques;},0);
+            var totalV = horas.reduce(function(a,h){return a+h.vendas;},0);
+          %>
+          <div class="insight">
+            <div class="insight-lbl">Total no periodo</div>
+            <div class="insight-val"><%= num(totalH) %></div>
+            <div class="insight-sub"><%= num(totalC) %> cliques · <%= num(totalV) %> vendas</div>
+          </div>
+        <% } else { %>
+          <div class="insight">
+            <div class="insight-lbl">Sem dados</div>
+            <div class="insight-val">—</div>
+            <div class="insight-sub">Aguardando visitas no periodo</div>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- ═══ RECOVERY (ULTIMA VAGA) ═══ -->
+    <% if (dash.recovery && (dash.recovery.views > 0 || dash.recovery.vendas > 0)) {
+         var rec = dash.recovery;
+         var convRec = rec.views > 0 ? (rec.vendas / rec.views * 100) : 0;
+    %>
+    <div class="panel panel-recovery">
+      <div class="panel-head-row">
+        <div>
+          <div class="panel-head">
+            <span class="recovery-badge">RECOVERY</span>
+            Pagina /ultima-vaga
+          </div>
+          <div class="panel-sub">Leads que voltaram via link de recuperacao (checkout abandonado).</div>
+        </div>
+      </div>
+      <div class="recovery-grid">
+        <div class="recovery-card">
+          <div class="rec-lbl">Acessos</div>
+          <div class="rec-val"><%= num(rec.views) %></div>
+        </div>
+        <div class="recovery-card">
+          <div class="rec-lbl">Cliques no plano</div>
+          <div class="rec-val"><%= num(rec.cliques) %></div>
+          <div class="rec-sub"><%= pct(rec.cliques, rec.views) %>% dos acessos</div>
+        </div>
+        <div class="recovery-card recovery-card-win">
+          <div class="rec-lbl">Vendas recuperadas</div>
+          <div class="rec-val"><%= num(rec.vendas) %></div>
+          <div class="rec-sub"><b><%= brl(rec.receita) %></b> recuperados</div>
+        </div>
+        <div class="recovery-card">
+          <div class="rec-lbl">Conversao acesso→venda</div>
+          <div class="rec-val" style="color:<%= convRec >= 5 ? 'var(--green)' : (convRec < 1 ? '#ff6b6b' : 'var(--text)') %>"><%= convRec.toFixed(1) %>%</div>
+          <div class="rec-sub">eficiencia do recovery</div>
+        </div>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- ═══ CVR CLIQUE → VENDA ═══ -->
+    <div class="panel">
+      <div class="panel-head">Conversao clique → venda</div>
+      <div class="panel-sub">Quem clicou vs quem pagou. Precisa do webhook da plataforma de pagamento configurado.</div>
+      <div class="cvr-cards">
+        <%
+          var planosCvr = [
+            { key:'vip', nome:'Plano VIP', cor:'#d4a843' },
+            { key:'basico', nome:'Plano Basico', cor:'#e8265b' },
+            { key:'downsell', nome:'Downsell', cor:'#8b5cf6' }
+          ];
+          planosCvr.forEach(function(p){
+            var c = cvr[p.key];
+            var cvrPct = c.cliques_uniq > 0 ? (c.vendas_aprov / c.cliques_uniq * 100) : 0;
+            var cvrCls = cvrPct >= 20 ? 'conv-ok' : (cvrPct >= 8 ? 'conv-mid' : 'conv-bad');
+        %>
+          <div class="cvr-card">
+            <div class="cvr-head">
+              <span class="cvr-dot" style="background:<%= p.cor %>"></span>
+              <span class="cvr-nome"><%= p.nome %></span>
+            </div>
+            <div class="cvr-cvr <%= cvrCls %>"><%= cvrPct.toFixed(1) %>%</div>
+            <div class="cvr-cvr-lbl">conversao clique→venda</div>
+            <div class="cvr-bar"><div class="cvr-bar-fill <%= cvrCls %>" style="width:<%= Math.min(cvrPct, 100) %>%"></div></div>
+            <div class="cvr-stats">
+              <div><b><%= num(c.cliques_uniq) %></b><span>cliques unicos</span></div>
+              <div><b><%= num(c.vendas_aprov) %></b><span>aprovadas</span></div>
+              <div><b><%= brl(c.valor_aprov) %></b><span>receita</span></div>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+      <% if (vendas.total.qtd === 0) { %>
+        <div class="note" style="margin-top:14px">
+          <b>Nenhuma venda registrada ainda.</b> Configure o webhook da Kirvano apontando para
+          <code>https://SEU-DOMINIO/api/webhook/kirvano</code> — o funil ja anexa <code>?sid={SID}</code> automaticamente nos links de checkout.
+        </div>
+      <% } %>
+    </div>
+
+    <!-- ═══ JORNADA DO LEAD ═══ -->
+    <%
+      var jornada = ehPagina
+        ? [ ['Chegaram na pagina', m.view, '#6b7280'],
+            ['Viram os planos',    m.offer,'#e8265b'],
+            ['Clicaram',           totalCliquesUniq, '#d4a843'],
+            ['Compraram',  vendas.total.aprovadas, '#35c96a'] ]
+        : [ ['Chegaram na pagina',    m.view,     '#6b7280'],
+            ['Chamada tocou',         m.ring,     '#8b5cf6'],
+            ['Atenderam',             m.accept,   '#5b8def'],
+            ['Assistiram ate o fim',  m.complete, '#d4a843'],
+            ['Viram os planos',       m.offer,    '#e8265b'],
+            ['Clicaram em plano',     totalCliquesUniq, '#f59e0b'],
+            ['Compraram',             vendas.total.aprovadas, '#35c96a'] ];
+    %>
+    <div class="panel">
+      <div class="panel-head">Jornada do lead</div>
+      <div class="panel-sub">Onde o numero cai e onde voce esta perdendo gente.</div>
+      <div class="funnel">
+        <% jornada.forEach(function(et, i){
+             var nome = et[0], qtd = et[1], cor = et[2];
+             if (i > 0){
+               var ant = jornada[i-1][1];
+               var conv = pct(qtd, ant);
+               var perdeu = Math.max(ant - qtd, 0);
+        %>
+          <div class="fdrop">
+            <span class="fdrop-arrow">↓</span>
+            <b class="<%= classeConv(conv) %>"><%= conv %>%</b> seguiram
+            <% if (perdeu > 0){ %><span class="lost">·&nbsp;<%= num(perdeu) %> sairam aqui</span><% } %>
+          </div>
+        <% } %>
+          <div class="fstep">
+            <div class="fstep-top">
+              <span class="fstep-name"><%= nome %></span>
+              <span class="fstep-count"><%= num(qtd) %></span>
+            </div>
+            <div class="fstep-bar">
+              <div class="fstep-fill" style="width:<%= Math.max(pct(qtd, m.view), 2) %>%;background:<%= cor %>"></div>
+            </div>
+            <div class="fstep-pct"><%= pct(qtd, m.view) %>% do total de visitas</div>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+
+    <!-- ═══ CLIQUES POR PLANO (barras horizontais) ═══ -->
+    <div class="panel">
+      <div class="panel-head">Cliques por plano</div>
+      <div class="panel-sub">Sessoes unicas vs total de cliques (gap grande = lead hesitante).</div>
+      <div class="hbar-list">
+        <%
+          var maxClickH = Math.max(m.click_vip_total, m.click_basico_total, m.click_downsell_total, 1);
+          var planos2 = [
+            { nome:'VIP', uniq:m.click_vip_uniq, total:m.click_vip_total, cor:'#d4a843' },
+            { nome:'Basico', uniq:m.click_basico_uniq, total:m.click_basico_total, cor:'#e8265b' },
+            { nome:'Downsell', uniq:m.click_downsell_uniq, total:m.click_downsell_total, cor:'#8b5cf6' }
+          ];
+          planos2.forEach(function(p){
+            var pctU = (p.uniq/maxClickH)*100;
+            var pctT = (p.total/maxClickH)*100;
+        %>
+          <div class="hbar-item">
+            <div class="hbar-head">
+              <span class="hbar-nome"><span class="hbar-dot" style="background:<%= p.cor %>"></span><%= p.nome %></span>
+              <span class="hbar-vals"><b><%= num(p.uniq) %></b> sessoes · <%= num(p.total) %> cliques</span>
+            </div>
+            <div class="hbar-track">
+              <div class="hbar-fill hbar-fill-total" style="width:<%= pctT %>%;background:<%= p.cor %>33"></div>
+              <div class="hbar-fill hbar-fill-uniq" style="width:<%= pctU %>%;background:<%= p.cor %>"></div>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+
+    <!-- ═══ EXTRAS DA CHAMADA ═══ -->
+    <% if (!ehPagina){ %>
+    <div class="panel">
+      <div class="panel-head">Comportamento na chamada</div>
+      <div class="mini-grid">
+        <div class="stat-card">
+          <div class="sc-name">Recusaram</div>
+          <div class="sc-value"><%= num(m.decline) %></div>
+          <div class="sc-foot"><%= pct(m.decline, m.ring) %>% de quem viu a chamada</div>
+        </div>
+        <div class="stat-card">
+          <div class="sc-name">Desligaram no meio</div>
+          <div class="sc-value"><%= num(m.hangup) %></div>
+          <div class="sc-foot">tempo medio: <b><%= m.tempo_medio_hangup %>s</b></div>
+        </div>
+        <div class="stat-card">
+          <div class="sc-name">Viram downsell</div>
+          <div class="sc-value"><%= num(m.downsell) %></div>
+          <div class="sc-foot">apertaram voltar na pagina</div>
+        </div>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- ═══ TOP UTMs ═══ -->
+    <% if (dash.utms.length) { %>
+    <div class="panel">
+      <div class="panel-head">Top fontes (UTM)</div>
+      <div class="panel-sub">Clique pra filtrar tudo pela campanha.</div>
+      <table class="table">
+        <thead><tr><th>Source</th><th>Campaign</th><th style="text-align:right">Visitas</th><th style="text-align:right;width:200px">% do total</th></tr></thead>
+        <tbody>
+          <%
+            var totalUtm = dash.utms.reduce(function(a,u){return a+u.sessoes;},0);
+            dash.utms.forEach(function(u){
+              var p = totalUtm > 0 ? (u.sessoes/totalUtm*100) : 0;
+          %>
+            <tr>
+              <td><a href="?funil=<%= funilId %>&periodo=<%= periodo %>&utm_source=<%= encodeURIComponent(u.src === '(direto)' ? '' : u.src) %>"><b><%= u.src %></b></a></td>
+              <td><a href="?funil=<%= funilId %>&periodo=<%= periodo %>&utm_campaign=<%= encodeURIComponent(u.camp === '(sem)' ? '' : u.camp) %>"><%= u.camp %></a></td>
+              <td style="text-align:right"><b><%= num(u.sessoes) %></b></td>
+              <td>
+                <div class="mini-bar"><div class="mini-bar-fill" style="width:<%= p %>%"></div></div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+
+    <!-- ═══ ULTIMAS VENDAS ═══ -->
+    <% if (dash.recentes.length) { %>
+    <div class="panel">
+      <div class="panel-head">Ultimas vendas</div>
+      <div class="panel-sub">As 15 mais recentes deste funil (todos os periodos).</div>
+      <table class="table">
+        <thead><tr><th>Quando</th><th>Plano</th><th>Status</th><th>Valor</th><th>Metodo</th><th>Email</th></tr></thead>
+        <tbody>
+          <% dash.recentes.forEach(function(v){
+               var statusCls = v.status === 'approved' ? 'pill-on' : (v.status === 'pending' ? 'pill-warn' : 'pill-off');
+          %>
+            <tr>
+              <td style="color:var(--soft);font-size:12px"><%= v.created_at %></td>
+              <td>
+                <b><%= v.plano %></b>
+                <% if (v.source === 'ultima-vaga') { %><span class="recovery-tag" title="Venda recuperada via /ultima-vaga">RECOVERY</span><% } %>
+              </td>
+              <td><span class="pill <%= statusCls %>"><%= v.status %></span></td>
+              <td><b><%= brl(v.valor_cents) %></b></td>
+              <td><%= v.metodo || '—' %></td>
+              <td style="color:var(--soft)"><%= v.email || '—' %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+
+    <% } %>
+    <% } %>
+  </div>
+</div>
+</body>
+</html>

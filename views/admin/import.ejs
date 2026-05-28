@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Importar vendas — Postype</title>
+<link rel="stylesheet" href="/static/admin/css/style.css?v=20260528b">
+</head>
+<body>
+<div class="shell">
+  <%- include('../partials/sidebar', { ativo: 'import' }) %>
+  <div class="main">
+    <div class="page-title">Importar vendas (CSV Kirvano)</div>
+    <div class="page-sub">Upload do relatorio de vendas exportado da Kirvano. Identifica plano pelo valor.</div>
+
+    <!-- Etapa 1: Upload -->
+    <div class="panel" id="step1">
+      <div class="panel-head">1. Selecione o arquivo e o funil</div>
+      <div class="panel-sub">Arquivo: CSV exportado direto da Kirvano (codificacao Windows/latin1, separador ";").</div>
+
+      <div class="grid">
+        <div class="field">
+          <label>Funil destino</label>
+          <select id="funilId">
+            <% funis.forEach(function(f){ %>
+              <option value="<%= f.id %>"><%= f.nome %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="field">
+          <label>Arquivo CSV</label>
+          <input type="file" id="arquivo" accept=".csv,text/csv">
+        </div>
+      </div>
+
+      <div class="subcard">
+        <h4>Mapeamento de plano por valor</h4>
+        <div class="grid-3" id="mapaPlanos">
+          <div class="field">
+            <label>R$ <input type="number" step="0.01" class="map-valor" value="49.90" style="width:90px;display:inline-block"></label>
+            <select class="map-plano"><option value="vip" selected>VIP</option><option value="basico">Basico</option><option value="downsell">Downsell</option><option value="outro">Outro</option></select>
+          </div>
+          <div class="field">
+            <label>R$ <input type="number" step="0.01" class="map-valor" value="29.90" style="width:90px;display:inline-block"></label>
+            <select class="map-plano"><option value="vip">VIP</option><option value="basico" selected>Basico</option><option value="downsell">Downsell</option><option value="outro">Outro</option></select>
+          </div>
+          <div class="field">
+            <label>R$ <input type="number" step="0.01" class="map-valor" value="19.90" style="width:90px;display:inline-block"></label>
+            <select class="map-plano"><option value="vip">VIP</option><option value="basico">Basico</option><option value="downsell" selected>Downsell</option><option value="outro">Outro</option></select>
+          </div>
+          <div class="field">
+            <label>R$ <input type="number" step="0.01" class="map-valor" value="59.79" style="width:90px;display:inline-block"></label>
+            <select class="map-plano"><option value="vip" selected>VIP</option><option value="basico">Basico</option><option value="downsell">Downsell</option><option value="outro">Outro</option></select>
+          </div>
+        </div>
+        <div class="note" style="margin-top:10px">Valores nao mapeados serao classificados como <b>Outro</b>.</div>
+      </div>
+
+      <div class="form-bar">
+        <button class="btn btn-primary" id="btnPreview">Carregar preview →</button>
+      </div>
+    </div>
+
+    <!-- Etapa 2: Preview -->
+    <div class="panel" id="step2" style="display:none">
+      <div class="panel-head-row">
+        <div>
+          <div class="panel-head">2. Preview · <span id="totalVendas">0</span> vendas detectadas</div>
+          <div class="panel-sub">Revise os planos identificados antes de importar. Edite individualmente se necessario.</div>
+        </div>
+        <div>
+          <button class="btn btn-ghost" id="btnVoltar">← Voltar</button>
+          <button class="btn btn-primary" id="btnConfirmar">Importar agora ↓</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid" style="margin-bottom:18px">
+        <div class="kpi-card" style="--accent:#5b8def">
+          <div class="kpi-label">Total</div>
+          <div class="kpi-value" id="kTotal">0</div>
+          <div class="kpi-foot" id="kTotalValor">R$ 0,00</div>
+        </div>
+        <div class="kpi-card" style="--accent:#d4a843">
+          <div class="kpi-label">VIP</div>
+          <div class="kpi-value" id="kVip">0</div>
+          <div class="kpi-foot" id="kVipValor">R$ 0,00</div>
+        </div>
+        <div class="kpi-card" style="--accent:#e8265b">
+          <div class="kpi-label">Basico</div>
+          <div class="kpi-value" id="kBasico">0</div>
+          <div class="kpi-foot" id="kBasicoValor">R$ 0,00</div>
+        </div>
+        <div class="kpi-card" style="--accent:#8b5cf6">
+          <div class="kpi-label">Downsell</div>
+          <div class="kpi-value" id="kDownsell">0</div>
+          <div class="kpi-foot" id="kDownsellValor">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div style="max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:10px">
+        <table class="table" id="tabelaPreview">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Codigo</th>
+              <th>Valor</th>
+              <th>Plano</th>
+              <th>Status</th>
+              <th>Metodo</th>
+              <th>Email</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Etapa 3: Resultado -->
+    <div class="panel" id="step3" style="display:none">
+      <div class="panel-head">3. Importacao concluida</div>
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--accent:#35c96a">
+          <div class="kpi-label">Inseridas</div>
+          <div class="kpi-value" id="rInseridas">0</div>
+        </div>
+        <div class="kpi-card" style="--accent:#d4a843">
+          <div class="kpi-label">Duplicadas (ignoradas)</div>
+          <div class="kpi-value" id="rDup">0</div>
+        </div>
+        <div class="kpi-card" style="--accent:#e8265b">
+          <div class="kpi-label">Erros</div>
+          <div class="kpi-value" id="rErr">0</div>
+        </div>
+        <div class="kpi-card" style="--accent:#5b8def">
+          <div class="kpi-label">Ver no dashboard</div>
+          <a href="#" id="linkDash" class="btn btn-primary" style="margin-top:10px">Abrir dashboard →</a>
+        </div>
+      </div>
+      <div class="form-bar">
+        <button class="btn btn-ghost" id="btnNovo">Importar outro arquivo</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  var vendasParseadas = [];
+
+  // ──── parse CSV (separador ; com campos entre aspas e escape "") ────
+  function parseCSV(texto){
+    var linhas = [];
+    var atual = [];
+    var campo = '';
+    var dentroAspas = false;
+    for (var i=0; i<texto.length; i++){
+      var c = texto[i];
+      if (dentroAspas){
+        if (c === '"' && texto[i+1] === '"'){ campo += '"'; i++; }
+        else if (c === '"'){ dentroAspas = false; }
+        else { campo += c; }
+      } else {
+        if (c === '"'){ dentroAspas = true; }
+        else if (c === ';'){ atual.push(campo); campo = ''; }
+        else if (c === '\n'){ atual.push(campo); linhas.push(atual); atual = []; campo = ''; }
+        else if (c === '\r'){ /* skip */ }
+        else { campo += c; }
+      }
+    }
+    if (campo !== '' || atual.length) { atual.push(campo); linhas.push(atual); }
+    return linhas;
+  }
+
+  function getMapa(){
+    var mapa = [];
+    document.querySelectorAll('#mapaPlanos .field').forEach(function(f){
+      var v = parseFloat(f.querySelector('.map-valor').value);
+      var p = f.querySelector('.map-plano').value;
+      if (!isNaN(v) && v > 0) mapa.push({ valor: Math.round(v * 100), plano: p });
+    });
+    return mapa;
+  }
+
+  function classificar(cents, mapa){
+    for (var i=0;i<mapa.length;i++) if (mapa[i].valor === cents) return mapa[i].plano;
+    return 'outro';
+  }
+
+  function parseValor(s){
+    if (!s) return 0;
+    var n = String(s).replace(/[^\d,.\-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');
+    var v = parseFloat(n);
+    return isNaN(v) ? 0 : Math.round(v * 100);
+  }
+
+  function parseDataBR(s){
+    if (!s) return null;
+    var m = String(s).match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/);
+    if (!m) return null;
+    return m[3] + '-' + m[2] + '-' + m[1] + 'T' + m[4] + ':' + m[5] + ':00-03:00';
+  }
+
+  function brl(cents){ return 'R$ ' + (cents/100).toFixed(2).replace('.',','); }
+
+  function renderPreview(){
+    var mapa = getMapa();
+    var contadores = { vip:0, basico:0, downsell:0, outro:0, total:0 };
+    var valores = { vip:0, basico:0, downsell:0, outro:0, total:0 };
+
+    var tbody = document.querySelector('#tabelaPreview tbody');
+    tbody.innerHTML = '';
+
+    vendasParseadas.forEach(function(v, idx){
+      var planoAuto = classificar(v.valor_cents, mapa);
+      v.plano_atual = v.plano_atual || planoAuto;
+      contadores[v.plano_atual] = (contadores[v.plano_atual]||0) + 1;
+      valores[v.plano_atual] = (valores[v.plano_atual]||0) + v.valor_cents;
+      contadores.total++; valores.total += v.valor_cents;
+
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td style="font-size:12px;color:var(--soft)">'+(v.dataDisplay||'-')+'</td>'+
+        '<td><code style="font-size:11px">'+v.transacao_id+'</code></td>'+
+        '<td><b>'+brl(v.valor_cents)+'</b></td>'+
+        '<td><select data-idx="'+idx+'" class="sel-plano"><option value="vip"'+(v.plano_atual==='vip'?' selected':'')+'>VIP</option><option value="basico"'+(v.plano_atual==='basico'?' selected':'')+'>Basico</option><option value="downsell"'+(v.plano_atual==='downsell'?' selected':'')+'>Downsell</option><option value="outro"'+(v.plano_atual==='outro'?' selected':'')+'>Outro</option></select></td>'+
+        '<td><span class="pill '+(v.status==='Aprovada'?'pill-on':'pill-off')+'">'+v.status+'</span></td>'+
+        '<td>'+v.metodo+'</td>'+
+        '<td style="color:var(--soft);font-size:12px">'+(v.email||'-')+'</td>';
+      tbody.appendChild(tr);
+    });
+
+    document.querySelectorAll('.sel-plano').forEach(function(s){
+      s.addEventListener('change', function(){
+        vendasParseadas[parseInt(this.dataset.idx)].plano_atual = this.value;
+        renderPreview();
+      });
+    });
+
+    document.getElementById('totalVendas').textContent = contadores.total;
+    document.getElementById('kTotal').textContent = contadores.total;
+    document.getElementById('kTotalValor').textContent = brl(valores.total);
+    document.getElementById('kVip').textContent = contadores.vip;
+    document.getElementById('kVipValor').textContent = brl(valores.vip);
+    document.getElementById('kBasico').textContent = contadores.basico;
+    document.getElementById('kBasicoValor').textContent = brl(valores.basico);
+    document.getElementById('kDownsell').textContent = contadores.downsell;
+    document.getElementById('kDownsellValor').textContent = brl(valores.downsell);
+  }
+
+  // ──── botao: carregar preview ────
+  document.getElementById('btnPreview').addEventListener('click', function(){
+    var arquivo = document.getElementById('arquivo').files[0];
+    if (!arquivo) { alert('Selecione um arquivo CSV'); return; }
+
+    var reader = new FileReader();
+    reader.onload = function(e){
+      var texto = e.target.result;
+      var linhas = parseCSV(texto);
+      if (linhas.length < 2) { alert('Arquivo vazio ou invalido'); return; }
+
+      // mapa cabecalho -> indice
+      var header = linhas[0].map(function(h){ return String(h||'').trim(); });
+      function idxDe(nomes){
+        for (var i=0;i<nomes.length;i++){
+          var x = header.findIndex(function(h){ return h.toLowerCase().replace(/[^a-z]/g,'') === nomes[i].toLowerCase().replace(/[^a-z]/g,''); });
+          if (x >= 0) return x;
+        }
+        return -1;
+      }
+      var iCod = idxDe(['Codigo','Cdigo','Cod']);
+      var iStatus = idxDe(['Status']);
+      var iMetodo = idxDe(['MetododePagamento','MtododePagamento','MetodoPagamento']);
+      var iFinal = idxDe(['Finalizadaem','Finalizada em']);
+      var iIniciada = idxDe(['Iniciadaem','Iniciada em']);
+      var iTotal = idxDe(['Total','ValorPago']);
+      var iEmail = idxDe(['ClienteEmail','Cliente E-mail','Cliente(E-mail)','Cliente(E-Mail)']);
+
+      vendasParseadas = [];
+      for (var L=1; L<linhas.length; L++){
+        var l = linhas[L];
+        if (!l || l.length < 3) continue;
+        var cod = (l[iCod]||'').trim();
+        if (!cod) continue;
+        var dataStr = (l[iFinal]||l[iIniciada]||'').trim();
+        var iso = parseDataBR(dataStr);
+        var valor = parseValor(l[iTotal]);
+        if (!valor) continue;
+        vendasParseadas.push({
+          transacao_id: cod,
+          status: (l[iStatus]||'').trim() || 'Aprovada',
+          metodo: (l[iMetodo]||'').trim(),
+          email: (l[iEmail]||'').trim(),
+          valor_cents: valor,
+          dataDisplay: dataStr,
+          dataISO: iso,
+          raw: {}
+        });
+      }
+
+      if (!vendasParseadas.length) { alert('Nenhuma venda valida encontrada no CSV'); return; }
+
+      document.getElementById('step1').style.display = 'none';
+      document.getElementById('step2').style.display = 'block';
+      renderPreview();
+    };
+    reader.onerror = function(){ alert('Erro ao ler arquivo'); };
+    // CSV da Kirvano vem em windows-1252 (latin1)
+    reader.readAsText(arquivo, 'windows-1252');
+  });
+
+  document.getElementById('btnVoltar').addEventListener('click', function(){
+    document.getElementById('step2').style.display = 'none';
+    document.getElementById('step1').style.display = 'block';
+  });
+
+  document.getElementById('btnConfirmar').addEventListener('click', function(){
+    var funilId = document.getElementById('funilId').value;
+    var mapa = getMapa();
+    var btn = this;
+    btn.disabled = true; btn.textContent = 'Importando...';
+
+    function isoUtc(isoBR){
+      try { return new Date(isoBR).toISOString().replace('T',' ').slice(0,23); } catch(e){ return null; }
+    }
+
+    var payload = {
+      funilId: parseInt(funilId),
+      mapa: mapa,
+      vendas: vendasParseadas.map(function(v){
+        return {
+          transacao_id: v.transacao_id,
+          status: v.status,
+          metodo: v.metodo,
+          email: v.email,
+          valor_cents: v.valor_cents,
+          plano_override: v.plano_atual,
+          created_at: v.dataISO ? isoUtc(v.dataISO) : null
+        };
+      })
+    };
+
+    fetch('/admin/import/confirmar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function(r){ return r.json(); })
+      .then(function(j){
+        btn.disabled = false; btn.textContent = 'Importar agora ↓';
+        if (!j.ok){ alert('Erro: ' + (j.erro||'desconhecido')); return; }
+        document.getElementById('step2').style.display = 'none';
+        document.getElementById('step3').style.display = 'block';
+        document.getElementById('rInseridas').textContent = j.inseridas;
+        document.getElementById('rDup').textContent = j.duplicadas;
+        document.getElementById('rErr').textContent = j.erros;
+        document.getElementById('linkDash').href = '/admin/dashboard?funil=' + funilId + '&periodo=30d';
+      })
+      .catch(function(e){
+        btn.disabled = false; btn.textContent = 'Importar agora ↓';
+        alert('Erro de rede: ' + e.message);
+      });
+  });
+
+  document.getElementById('btnNovo').addEventListener('click', function(){
+    location.reload();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= funil ? 'Editar' : 'Novo' %> funil — Postype</title>
+<link rel="stylesheet" href="/static/admin/css/style.css?v=20260528a">
+</head>
+<body>
+<div class="shell">
+  <%- include('../partials/sidebar', { ativo: 'funis' }) %>
+  <div class="main">
+    <div class="toolbar">
+      <div>
+        <div class="page-title"><%= funil ? 'Editar funil' : 'Novo funil' %></div>
+        <div class="page-sub">
+          <% if (funil) { %>Link: <code style="color:var(--gold)">/f/<%= funil.slug %></code><% } else { %>Configure a video chamada e a pagina de vendas.<% } %>
+        </div>
+      </div>
+      <a href="/admin/funis" class="btn btn-ghost">Voltar</a>
+    </div>
+
+    <form method="POST" action="<%= funil ? '/admin/funis/' + funil.id : '/admin/funis' %>">
+
+      <!-- IDENTIFICACAO -->
+      <div class="form-section">
+        <h3>Identificacao</h3>
+        <div class="sec-sub">Nome interno para voce se organizar no painel.</div>
+        <% var tipoAtual = funil ? (funil.tipo || 'completo') : (tipoNovo || 'completo'); %>
+        <div class="field full">
+          <label>Tipo de funil</label>
+          <select name="tipo" id="tipoFunil">
+            <option value="completo" <%= tipoAtual !== 'pagina' ? 'selected' : '' %>>Com videochamada (intro + chamada + pagina de vendas)</option>
+            <option value="pagina" <%= tipoAtual === 'pagina' ? 'selected' : '' %>>So pagina de vendas (sem videochamada)</option>
+          </select>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label>Nome do funil</label>
+            <input type="text" name="nome" value="<%= funil ? funil.nome : '' %>" placeholder="Ex: Renata - casadas - maio" required>
+          </div>
+          <div class="field">
+            <label>Slug da URL <span class="hint">(deixe vazio para gerar do nome)</span></label>
+            <input type="text" name="slug" value="<%= funil ? funil.slug : '' %>" placeholder="renata-maio">
+          </div>
+        </div>
+        <label class="check">
+          <input type="checkbox" name="ativo" <%= (!funil || funil.ativo) ? 'checked' : '' %>>
+          <span>Funil ativo (recebendo trafego)</span>
+        </label>
+      </div>
+
+      <!-- VIDEO CHAMADA -->
+      <div class="form-section" id="secVideo">
+        <h3>Video chamada</h3>
+        <div class="sec-sub">O lead recebe a chamada uma unica vez por aparelho.</div>
+        <div class="field full">
+          <label>Ordem da chamada</label>
+          <select name="call_ordem" id="callOrdemSel">
+            <option value="chamada_primeiro" <%= (!funil || (funil.call_ordem || 'chamada_primeiro') === 'chamada_primeiro') ? 'selected' : '' %>>Chamada primeiro &mdash; o lead recebe a chamada e so depois ve a pagina de vendas</option>
+            <option value="pagina_primeiro" <%= (funil && funil.call_ordem === 'pagina_primeiro') ? 'selected' : '' %>>Pagina primeiro &mdash; a pagina de vendas abre imediatamente, e a chamada toca depois de X segundos</option>
+          </select>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label>Nome da modelo</label>
+            <input type="text" name="model_name" value="<%= funil ? funil.model_name : '' %>" placeholder="Renata">
+          </div>
+          <div class="field">
+            <label>Duracao da tela "tempo esgotou" <span class="hint">(segundos — quanto fica antes de abrir a pagina de vendas)</span></label>
+            <input type="number" name="intro_duracao" min="1" max="20" value="<%= funil ? funil.intro_duracao : 4 %>">
+          </div>
+          <div class="field">
+            <label>Tempo na pagina de vendas antes da chamada tocar <span class="hint">(segundos)</span></label>
+            <input type="number" name="tempo_ate_chamada" min="0" max="60" value="<%= funil ? funil.tempo_ate_chamada : 4 %>">
+          </div>
+          <div class="field">
+            <label>Foto da modelo <span class="hint">(URL)</span></label>
+            <input type="url" name="model_photo" value="<%= funil ? funil.model_photo : '' %>" placeholder="https://...">
+          </div>
+          <div class="field">
+            <label>Foto de fundo <span class="hint">(URL — opcional)</span></label>
+            <input type="url" name="model_background" value="<%= funil ? funil.model_background : '' %>" placeholder="https://...">
+          </div>
+          <div class="field full">
+            <label>Video da chamada <span class="hint">(URL .mp4 hospedado fora)</span></label>
+            <input type="url" name="video_url" value="<%= funil ? funil.video_url : '' %>" placeholder="https://.../video.mp4">
+          </div>
+          <div class="field">
+            <label>Titulo da tela "tempo esgotou"</label>
+            <input type="text" name="intro_titulo" value="<%= funil ? funil.intro_titulo : '' %>" placeholder="Seu tempo esgotou">
+          </div>
+          <div class="field">
+            <label>Texto da tela "tempo esgotou" <span class="hint">(use {nome} para o nome da modelo)</span></label>
+            <input type="text" name="intro_texto" value="<%= funil ? funil.intro_texto : '' %>" placeholder="Sua conversa com {nome} acabou...">
+          </div>
+        </div>
+      </div>
+
+      <!-- TELA FINAL DA CHAMADA -->
+      <div class="form-section" id="secFim">
+        <h3>Tela final da chamada</h3>
+        <div class="sec-sub">Popup que aparece quando o video da chamada termina. O botao leva o lead de volta para a pagina de vendas.</div>
+        <div class="grid">
+          <div class="field">
+            <label>Titulo</label>
+            <input type="text" name="fim_titulo" value="<%= funil ? funil.fim_titulo : '' %>" placeholder="A chamada foi encerrada">
+          </div>
+          <div class="field">
+            <label>Texto do botao</label>
+            <input type="text" name="fim_btn" value="<%= funil ? funil.fim_btn : '' %>" placeholder="Ver meus planos">
+          </div>
+          <div class="field">
+            <label>Redirecionar automaticamente apos <span class="hint">(segundos — 0 para desativar)</span></label>
+            <input type="number" name="fim_redirect_seg" min="0" max="30" value="<%= funil ? (funil.fim_redirect_seg != null ? funil.fim_redirect_seg : 5) : 5 %>">
+          </div>
+          <div class="field full">
+            <label>Texto <span class="hint">(use {nome} para o nome da modelo)</span></label>
+            <input type="text" name="fim_texto" value="<%= funil ? funil.fim_texto : '' %>" placeholder="Pra continuar com {nome} sem limite de tempo, escolha seu acesso abaixo.">
+          </div>
+        </div>
+      </div>
+
+      <!-- PAGINA DE VENDAS -->
+      <div class="form-section">
+        <h3>Pagina de vendas</h3>
+        <div class="sec-sub">Aparece logo apos a chamada encerrar.</div>
+        <div class="grid-3">
+          <div class="field">
+            <label>Tarja do topo</label>
+            <input type="text" name="oferta[strip]" value="<%= oferta.strip %>">
+          </div>
+          <div class="field">
+            <label>Linha de apoio</label>
+            <input type="text" name="oferta[eyebrow]" value="<%= oferta.eyebrow %>">
+          </div>
+          <div class="field">
+            <label>Titulo principal</label>
+            <input type="text" name="oferta[titulo]" value="<%= oferta.titulo %>">
+          </div>
+        </div>
+
+        <!-- PRODUTO VIP -->
+        <div class="subcard">
+          <h4>Produto 1 — VIP (destaque)</h4>
+          <div class="grid-3">
+            <div class="field"><label>Nome / tag</label><input type="text" name="oferta[vip][tag]" value="<%= oferta.vip.tag %>"></div>
+            <div class="field"><label>Selo "mais vendido"</label><input type="text" name="oferta[vip][rec]" value="<%= oferta.vip.rec %>"></div>
+            <div class="field"><label>Selo verde</label><input type="text" name="oferta[vip][badge]" value="<%= oferta.vip.badge %>"></div>
+            <div class="field"><label>Preco "de" (riscado)</label><input type="text" name="oferta[vip][preco_de]" value="<%= oferta.vip.preco_de %>" placeholder="67,90"></div>
+            <div class="field"><label>Preco — reais</label><input type="text" name="oferta[vip][preco]" value="<%= oferta.vip.preco %>" placeholder="29"></div>
+            <div class="field"><label>Preco — centavos</label><input type="text" name="oferta[vip][centavos]" value="<%= oferta.vip.centavos %>" placeholder="99"></div>
+          </div>
+          <div class="field">
+            <label>Beneficios <span class="hint">(um por linha)</span></label>
+            <textarea name="oferta[vip][features_raw]"><%= oferta.vip.features.join('\n') %></textarea>
+          </div>
+          <div class="grid">
+            <div class="field"><label>Texto do botao</label><input type="text" name="oferta[vip][btn_texto]" value="<%= oferta.vip.btn_texto %>"></div>
+            <div class="field"><label>Link do botao <span class="hint">(qualquer plataforma)</span></label><input type="url" name="oferta[vip][btn_link]" value="<%= oferta.vip.btn_link %>" placeholder="https://pay..."></div>
+          </div>
+        </div>
+
+        <!-- PRODUTO BASICO -->
+        <div class="subcard">
+          <h4>Produto 2 — Basico</h4>
+          <div class="grid-3">
+            <div class="field"><label>Nome / tag</label><input type="text" name="oferta[basico][tag]" value="<%= oferta.basico.tag %>"></div>
+            <div class="field"><label>Preco "de" (riscado)</label><input type="text" name="oferta[basico][preco_de]" value="<%= oferta.basico.preco_de %>" placeholder="37,90"></div>
+            <div class="field"><label>Preco — reais</label><input type="text" name="oferta[basico][preco]" value="<%= oferta.basico.preco %>" placeholder="19"></div>
+            <div class="field"><label>Preco — centavos</label><input type="text" name="oferta[basico][centavos]" value="<%= oferta.basico.centavos %>" placeholder="99"></div>
+          </div>
+          <div class="field">
+            <label>Beneficios <span class="hint">(um por linha)</span></label>
+            <textarea name="oferta[basico][features_raw]"><%= oferta.basico.features.join('\n') %></textarea>
+          </div>
+          <div class="grid">
+            <div class="field"><label>Texto do botao</label><input type="text" name="oferta[basico][btn_texto]" value="<%= oferta.basico.btn_texto %>"></div>
+            <div class="field"><label>Link do botao</label><input type="url" name="oferta[basico][btn_link]" value="<%= oferta.basico.btn_link %>" placeholder="https://pay..."></div>
+          </div>
+        </div>
+
+        <!-- DOWNSELL -->
+        <div class="subcard">
+          <h4>Downsell (popup)</h4>
+          <label class="check" style="margin-bottom:14px">
+            <input type="checkbox" name="oferta[downsell][ativo]" <%= oferta.downsell.ativo ? 'checked' : '' %>>
+            <span>Mostrar popup de downsell</span>
+          </label>
+          <div class="grid-3">
+            <div class="field"><label>Badge</label><input type="text" name="oferta[downsell][badge]" value="<%= oferta.downsell.badge %>"></div>
+            <div class="field"><label>Titulo</label><input type="text" name="oferta[downsell][titulo]" value="<%= oferta.downsell.titulo %>"></div>
+            <div class="field"><label>Subtitulo</label><input type="text" name="oferta[downsell][sub]" value="<%= oferta.downsell.sub %>"></div>
+            <div class="field"><label>Preco — reais</label><input type="text" name="oferta[downsell][preco]" value="<%= oferta.downsell.preco %>"></div>
+            <div class="field"><label>Preco — centavos</label><input type="text" name="oferta[downsell][centavos]" value="<%= oferta.downsell.centavos %>"></div>
+            <div class="field"><label>Timer <span class="hint">(segundos)</span></label><input type="number" name="oferta[downsell][timer]" value="<%= oferta.downsell.timer %>"></div>
+          </div>
+          <div class="field"><label>Texto "de" (riscado)</label><input type="text" name="oferta[downsell][preco_de]" value="<%= oferta.downsell.preco_de %>"></div>
+          <div class="field"><label>Frase de apoio <span class="hint">(aceita HTML, ex: &lt;strong&gt;)</span></label>
+            <input type="text" name="oferta[downsell][copy]" value="<%= oferta.downsell.copy %>"></div>
+          <div class="grid">
+            <div class="field"><label>Texto do botao</label><input type="text" name="oferta[downsell][btn_texto]" value="<%= oferta.downsell.btn_texto %>"></div>
+            <div class="field"><label>Link do botao</label><input type="url" name="oferta[downsell][btn_link]" value="<%= oferta.downsell.btn_link %>" placeholder="https://pay..."></div>
+          </div>
+          <div class="divider" style="margin:16px 0"></div>
+          <h5 style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--soft);margin-bottom:12px">Botao gratuito (opcional)</h5>
+          <label class="check" style="margin-bottom:14px">
+            <input type="checkbox" name="oferta[downsell][free_ativo]" <%= oferta.downsell.free_ativo ? 'checked' : '' %>>
+            <span>Mostrar botao de acesso gratuito no popup</span>
+          </label>
+          <div class="grid-3">
+            <div class="field"><label>Label do botao free</label><input type="text" name="oferta[downsell][free_lbl]" value="<%= oferta.downsell.free_lbl %>" placeholder="Entre no grupo gratis!"></div>
+            <div class="field"><label>Descricao do botao free</label><input type="text" name="oferta[downsell][free_desc]" value="<%= oferta.downsell.free_desc %>" placeholder="Grupinho de previas no Telegram"></div>
+            <div class="field"><label>Link do botao free</label><input type="url" name="oferta[downsell][free_link]" value="<%= oferta.downsell.free_link %>" placeholder="https://t.me/..."></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTAO VOLTAR -->
+      <div class="form-section">
+        <h3>Comportamento do botao voltar</h3>
+        <div class="sec-sub">O que acontece quando o lead aperta voltar na pagina de vendas.</div>
+        <div class="grid">
+          <div class="field">
+            <label>Modo</label>
+            <select name="back_modo" id="backModo">
+              <option value="popup" <%= (!funil || funil.back_modo !== 'url') ? 'selected' : '' %>>Mostrar popup de downsell</option>
+              <option value="url" <%= (funil && funil.back_modo === 'url') ? 'selected' : '' %>>Redirecionar para um link</option>
+            </select>
+          </div>
+          <div class="field" id="backUrlField">
+            <label>Link do backredirect</label>
+            <input type="url" name="back_url" value="<%= funil ? funil.back_url : '' %>" placeholder="https://...">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-bar">
+        <a href="/admin/funis" class="btn btn-ghost">Cancelar</a>
+        <button type="submit" class="btn btn-primary"><%= funil ? 'Salvar alteracoes' : 'Criar funil' %></button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  var modo = document.getElementById('backModo');
+  var urlField = document.getElementById('backUrlField');
+  function syncBack(){ urlField.style.display = modo.value === 'url' ? 'block' : 'none'; }
+  modo.addEventListener('change', syncBack); syncBack();
+
+  // mostra/esconde as secoes da videochamada conforme o tipo de funil
+  var tipoFunil = document.getElementById('tipoFunil');
+  var secVideo = document.getElementById('secVideo');
+  var secFim = document.getElementById('secFim');
+  function syncTipo(){
+    var pagina = tipoFunil.value === 'pagina';
+    secVideo.style.display = pagina ? 'none' : 'block';
+    secFim.style.display = pagina ? 'none' : 'block';
+  }
+  tipoFunil.addEventListener('change', syncTipo); syncTipo();
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postype — Login</title>
+<link rel="stylesheet" href="/static/admin/css/style.css?v=20260528a">
+</head>
+<body>
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px">
+  <form method="POST" action="/auth/login" class="card" style="width:340px">
+    <div class="logo" style="text-align:center;padding-bottom:18px">POST<span>TYPE</span></div>
+    <% if (erro) { %><div class="alert"><%= erro %></div><% } %>
+    <div class="field">
+      <label>Usuario</label>
+      <input type="text" name="usuario" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label>Senha</label>
+      <input type="password" name="senha" autocomplete="current-password" required
+             style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--text);font-size:13px">
+    </div>
+    <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:6px">Entrar</button>
+  </form>
+</div>
+</body>
+</html>

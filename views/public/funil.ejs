@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title><%= funil.model_name || 'Chamada de video' %></title>
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<%
+  var nomeModelo  = funil.model_name || 'ela';
+  var introTitulo = funil.intro_titulo || 'Seu tempo esgotou';
+  var introTexto  = (funil.intro_texto || 'Sua conversa com {nome} acabou. Mas ela ainda quer muito continuar...').replace(/{nome}/g, nomeModelo);
+  var fimTitulo   = funil.fim_titulo || 'A chamada foi encerrada';
+  var fimTexto    = (funil.fim_texto || 'Pra continuar com {nome} sem limite de tempo, escolha seu acesso abaixo.').replace(/{nome}/g, nomeModelo);
+  var fimBtn      = funil.fim_btn || 'Ver meus planos';
+  var check = '<svg width="10" height="8" viewBox="0 0 10 8" fill="none"><path d="M1 4l3 3 5-5" stroke="#35C96A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+%>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;font-family:'DM Sans',-apple-system,BlinkMacSystemFont,sans-serif}
+html,body{background:#000;color:#fff}
+body{min-height:100dvh;overflow:hidden;width:100%}
+body.scroll{overflow-x:hidden;overflow-y:auto;height:auto}
+
+:root{
+  --gold:#D4A843;--gold2:#F5CC6A;--gold3:#A87820;
+  --pink:#E8265B;--pink2:#FF5580;--green:#35C96A;
+  --bg:#0C080A;--text:#F2EAE0;--soft:#9A8A7A;--divider:rgba(255,255,255,0.07);
+}
+
+/* ═══ TELA 0: TEMPO ESGOTOU (intro) ═══ */
+#screenIntro{position:fixed;inset:0;z-index:40;background:#0a0a0a;display:none;align-items:center;justify-content:center;padding:28px}
+.intro-card{max-width:344px;width:100%;background:linear-gradient(160deg,#1c1014,#120a0d);border:1px solid rgba(232,38,91,.22);border-radius:24px;padding:34px 26px;text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.75);animation:introIn .5s cubic-bezier(.22,1,.36,1) both}
+@keyframes introIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+.intro-icon{width:74px;height:74px;border-radius:50%;margin:0 auto 20px;background:rgba(232,38,91,.12);border:1.5px solid rgba(232,38,91,.32);display:flex;align-items:center;justify-content:center}
+.intro-title{font-size:23px;font-weight:800;color:#fff;margin-bottom:11px;line-height:1.3}
+.intro-text{font-size:14px;line-height:1.65;color:rgba(255,255,255,.55);margin-bottom:24px}
+.intro-btn{display:block;width:100%;padding:15px;border:none;border-radius:13px;background:linear-gradient(135deg,#C41E3A,var(--pink),var(--pink2));background-size:200%;color:#fff;font-size:15px;font-weight:800;cursor:pointer;text-transform:uppercase;letter-spacing:.4px;box-shadow:0 6px 24px rgba(232,38,91,.4);animation:btnShine 3s linear infinite}
+.intro-btn:active{transform:scale(.97)}
+
+/* ═══ OVERLAY DA CHAMADA ═══ */
+#callOverlay{position:fixed;inset:0;z-index:1000;background:#000;display:none}
+.cscreen{position:absolute;inset:0;display:none}
+
+/* TELA 1: CHAMADA CHEGANDO */
+#screenRinging{flex-direction:column;background:#0a0a0a}
+.ring-bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(22px);transform:scale(1.15);opacity:.5}
+.ring-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.2) 0%,rgba(0,0,0,.8) 100%)}
+.ring-incoming{position:relative;z-index:2;text-align:center;display:flex;align-items:center;justify-content:center;gap:6px}
+.ring-dot{width:7px;height:7px;border-radius:50%;background:#4CD964}
+.ring-incoming-text{font-size:12px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.ring-name{position:relative;z-index:2;text-align:center;font-size:36px;font-weight:800;letter-spacing:-.5px;color:#fff;margin-top:8px;text-shadow:0 2px 20px rgba(0,0,0,.5)}
+.ring-photo-area{position:relative;z-index:2;display:flex;justify-content:center;margin-top:40px;flex:1;align-items:center}
+.ring-pulse-wrap{position:relative;display:flex;align-items:center;justify-content:center}
+@keyframes pulse1{0%,100%{transform:scale(1);opacity:.3}50%{transform:scale(1.15);opacity:.12}}
+@keyframes pulse2{0%,100%{transform:scale(1);opacity:.2}50%{transform:scale(1.28);opacity:.07}}
+.ring-p1{position:absolute;width:230px;height:230px;border-radius:50%;border:2px solid rgba(255,255,255,.55);animation:pulse1 2.2s ease-in-out infinite}
+.ring-p2{position:absolute;width:265px;height:265px;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);animation:pulse2 2.2s ease-in-out infinite .35s}
+.ring-photo{width:178px;height:178px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.2);box-shadow:0 8px 40px rgba(0,0,0,.6);display:block;background:#222}
+.ring-photo-ph{width:178px;height:178px;border-radius:50%;background:linear-gradient(135deg,#3a1a2e,#5a2a4e);border:3px solid rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:68px;box-shadow:0 8px 40px rgba(0,0,0,.6)}
+.ring-actions{position:relative;z-index:2;margin-bottom:52px;display:flex;align-items:flex-end;justify-content:center;gap:72px;padding:0 24px}
+.ring-action{display:flex;flex-direction:column;align-items:center;gap:12px;background:none;border:none;color:#fff;cursor:pointer;touch-action:manipulation}
+.ring-action-circle{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 28px rgba(0,0,0,.5);transition:transform .15s}
+.ring-action-circle:active{transform:scale(.92)}
+.ring-action-circle.decline{background:#FF3B30}
+.ring-action-circle.answer{background:#34C759}
+.ring-action-label{font-size:13px;color:rgba(255,255,255,.7);font-weight:500}
+
+/* TELA 1.5: CONECTANDO */
+#screenConnecting{flex-direction:column;align-items:center;justify-content:center;background:#0a0a0a}
+.conn-ring{width:120px;height:120px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:32px}
+.conn-ring-photo{width:96px;height:96px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.15);background:#222}
+.conn-ring-ph{width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#3a1a2e,#5a2a4e);display:flex;align-items:center;justify-content:center;font-size:42px}
+@keyframes connSpin{to{transform:rotate(360deg)}}
+.conn-ring-spinner{position:absolute;inset:-8px;border-radius:50%;border:2.5px solid transparent;border-top-color:rgba(255,255,255,.6);border-right-color:rgba(255,255,255,.2);animation:connSpin 1s linear infinite}
+.conn-label{font-size:16px;font-weight:600;color:rgba(255,255,255,.75)}
+.conn-dots span{animation:connDot 1.4s infinite;opacity:0}
+.conn-dots span:nth-child(2){animation-delay:.2s}
+.conn-dots span:nth-child(3){animation-delay:.4s}
+@keyframes connDot{0%,80%,100%{opacity:0}40%{opacity:1}}
+
+/* TELA 2: EM CHAMADA */
+#screenCall{background:#000}
+.call-model-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.call-model-ph{position:absolute;inset:0;background:linear-gradient(180deg,#1a0812 0%,#2d0f23 100%);display:flex;align-items:center;justify-content:center;font-size:100px}
+.call-top-grad{position:absolute;top:0;left:0;right:0;height:200px;background:linear-gradient(180deg,rgba(0,0,0,.75) 0%,transparent 100%);pointer-events:none;z-index:2}
+.call-bot-grad{position:absolute;bottom:0;left:0;right:0;height:210px;background:linear-gradient(0deg,rgba(0,0,0,.88) 0%,transparent 100%);pointer-events:none;z-index:2}
+.call-topbar{position:absolute;top:0;left:0;right:0;padding:52px 20px 16px;display:flex;flex-direction:column;align-items:center;z-index:5}
+.call-topbar-name{font-size:18px;font-weight:700;color:#fff}
+.call-timer{font-size:14px;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px;margin-top:4px}
+.call-timer-dot{width:7px;height:7px;border-radius:50%;background:#4CD964;display:inline-block}
+.pip{position:absolute;bottom:130px;right:16px;width:96px;height:140px;border-radius:14px;overflow:hidden;border:2.5px solid rgba(255,255,255,.22);z-index:6;box-shadow:0 6px 24px rgba(0,0,0,.6);background:#111}
+.pip video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.pip-ph{width:100%;height:100%;background:#111;display:flex;align-items:center;justify-content:center}
+.call-controls{position:absolute;bottom:0;left:0;right:0;padding:16px 0 calc(44px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:28px;z-index:5}
+.ctrl{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:none;color:#fff;cursor:pointer;touch-action:manipulation}
+.ctrl-circle{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:background .2s,transform .15s}
+.ctrl-circle:active{transform:scale(.92)}
+.ctrl-circle.inactive{background:rgba(255,255,255,.18)}
+.ctrl-circle.toggled{background:rgba(255,255,255,.88)}
+.ctrl-circle.hangup-btn{background:#FF3B30;width:70px;height:70px;box-shadow:0 6px 24px rgba(255,59,48,.45)}
+.ctrl-label{font-size:11px;color:rgba(255,255,255,.65);font-weight:500}
+
+/* TELA 3: POPUP FINAL DA CHAMADA */
+#screenEnded{align-items:center;justify-content:center;background:#080808;padding:32px 28px}
+.fim-card{max-width:344px;width:100%;text-align:center;animation:introIn .45s cubic-bezier(.22,1,.36,1) both}
+.fim-photo{width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,255,255,.12);margin:0 auto 16px;display:block}
+.fim-photo-ph{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#3a1a2e,#5a2a4e);border:2px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:38px;margin:0 auto 16px}
+.fim-label{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.3);margin-bottom:8px}
+.fim-dur{font-size:12px;color:rgba(255,255,255,.3);margin-bottom:22px}
+.fim-title{font-size:21px;font-weight:800;color:#fff;line-height:1.3;margin-bottom:11px}
+.fim-text{font-size:14px;color:rgba(255,255,255,.5);line-height:1.6;margin-bottom:26px}
+.fim-btn{display:block;width:100%;padding:16px;border:none;border-radius:14px;background:linear-gradient(135deg,#C41E3A,var(--pink),var(--pink2));background-size:200%;color:#fff;font-size:16px;font-weight:800;cursor:pointer;text-transform:uppercase;letter-spacing:.4px;box-shadow:0 8px 28px rgba(232,38,91,.4);animation:btnShine 3s linear infinite}
+.fim-btn:active{transform:scale(.97)}
+
+/* ═══ PAGINA DE VENDAS ═══ */
+#screenOffer{display:none;min-height:100dvh;background:var(--bg);color:var(--text);padding-bottom:48px;background-image:radial-gradient(ellipse 100% 50% at 50% 0%,rgba(212,168,67,0.12) 0%,transparent 60%),radial-gradient(ellipse 70% 40% at 50% 100%,rgba(232,38,91,0.07) 0%,transparent 60%)}
+.strip{background:linear-gradient(90deg,var(--gold3),var(--gold),var(--gold2),var(--gold),var(--gold3));background-size:300% 100%;animation:goldFlow 4s linear infinite;padding:9px 16px;text-align:center;font-size:10.5px;font-weight:800;letter-spacing:2.5px;color:#1a0f00;text-transform:uppercase}
+.lastchance-strip{background:linear-gradient(90deg,#8B1530,var(--pink),#FF5580,var(--pink),#8B1530);background-size:300% 100%;animation:goldFlow 4s linear infinite;padding:10px 16px;text-align:center;font-size:11px;font-weight:800;letter-spacing:1.5px;color:#fff;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 18px rgba(232,38,91,.35)}
+.lastchance-strip svg{flex-shrink:0}
+@keyframes goldFlow{0%{background-position:0% 0}100%{background-position:300% 0}}
+.header{text-align:center;padding:16px 20px 2px}
+.header-eyebrow{font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--soft);margin-bottom:6px}
+.header h1{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:4px;line-height:1;background:linear-gradient(135deg,var(--gold2),var(--gold),var(--gold3));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.plans{padding:12px 14px 0;display:flex;flex-direction:column;gap:12px;max-width:430px;margin:0 auto}
+.card{border-radius:20px;overflow:hidden;position:relative;animation:rise .55s cubic-bezier(.22,1,.36,1) both}
+.card-vip{background:linear-gradient(160deg,#211508 0%,#170E07 60%,#120A04 100%);border:1.5px solid rgba(212,168,67,0.35);box-shadow:0 0 0 1px rgba(212,168,67,0.08) inset,0 2px 60px rgba(212,168,67,0.12),0 12px 40px rgba(0,0,0,0.6)}
+.card-basic{background:linear-gradient(160deg,#160F12 0%,#100C10 100%);border:1.5px solid rgba(255,255,255,0.08);box-shadow:0 8px 40px rgba(0,0,0,0.5);animation-delay:.1s}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+.rec-badge{background:linear-gradient(90deg,var(--gold3),var(--gold),var(--gold2),var(--gold),var(--gold3));background-size:300%;animation:goldFlow 4s linear infinite;text-align:center;padding:9px;font-size:10px;font-weight:800;letter-spacing:2.5px;color:#1a0f00;text-transform:uppercase}
+.card-body{padding:16px 18px 20px;text-align:center}
+.plan-tag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:4px;text-transform:uppercase;margin-bottom:10px;padding:4px 0}
+.card-vip .plan-tag{color:var(--gold);font-size:14px}
+.card-basic .plan-tag{color:var(--soft)}
+.price-old{font-size:13px;color:var(--soft);text-decoration:line-through;margin-bottom:2px;font-weight:600}
+.price-wrap{display:flex;align-items:flex-start;justify-content:center;gap:2px;margin-bottom:6px;line-height:1}
+.price-r{font-size:14px;font-weight:700;color:var(--text);padding-top:10px}
+.price-main{font-family:'Bebas Neue',sans-serif;font-size:62px;letter-spacing:-3px;line-height:1}
+.card-vip .price-main{background:linear-gradient(180deg,#fff 20%,var(--gold2) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.card-basic .price-main{color:#d0c8c0}
+.price-cents{font-family:'Bebas Neue',sans-serif;font-size:28px;padding-top:10px}
+.card-vip .price-cents{color:var(--gold2)}
+.card-basic .price-cents{color:#aaa}
+.best-pill{display:inline-block;border:1.5px solid var(--green);color:var(--green);font-size:11px;font-weight:700;padding:3px 14px;border-radius:100px;margin-bottom:14px;background:rgba(53,201,106,0.06)}
+.divider{width:100%;height:1px;background:var(--divider);margin-bottom:14px}
+.features{list-style:none;display:flex;flex-direction:column;gap:9px;margin-bottom:18px;text-align:center}
+.features li{font-size:13px;font-weight:600;color:#cfc4b6;display:flex;align-items:center;justify-content:center;gap:9px;line-height:1.35;text-transform:uppercase;letter-spacing:.3px}
+.check-icon{flex-shrink:0;width:18px;height:18px;border-radius:50%;background:rgba(53,201,106,0.12);display:flex;align-items:center;justify-content:center}
+.btn{display:block;width:100%;padding:15px 20px;border:none;border-radius:12px;font-size:15px;font-weight:800;text-align:center;text-decoration:none;cursor:pointer;letter-spacing:.3px;transition:transform .15s,opacity .15s;position:relative;overflow:hidden;text-transform:uppercase}
+.btn::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.15) 0%,transparent 50%);pointer-events:none}
+.btn:active{transform:scale(.97);opacity:.9}
+.btn-vip{background:linear-gradient(135deg,var(--gold3) 0%,var(--gold) 40%,var(--gold2) 70%,var(--gold) 100%);background-size:200% 100%;color:#1a0e00;box-shadow:0 4px 24px rgba(212,168,67,0.45),0 1px 0 rgba(255,255,255,0.2) inset;animation:btnShine 3s linear infinite}
+.btn-basic{background:linear-gradient(135deg,#c0174a 0%,var(--pink) 40%,var(--pink2) 70%,var(--pink) 100%);background-size:200% 100%;color:#fff;box-shadow:0 4px 24px rgba(232,38,91,0.4),0 1px 0 rgba(255,255,255,0.15) inset;animation:btnShine 3s linear infinite}
+@keyframes btnShine{0%{background-position:150% 0}100%{background-position:-150% 0}}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);z-index:900;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .3s}
+.overlay.show{opacity:1;pointer-events:all}
+.sheet{width:100%;max-width:430px;margin:0 auto;background:#180E12;border-radius:24px 24px 0 0;border-top:1.5px solid rgba(232,38,91,0.25);box-shadow:0 -16px 80px rgba(0,0,0,0.8),0 0 0 1px rgba(255,255,255,0.04) inset;padding:12px 20px 38px;transform:translateY(100%);transition:transform .4s cubic-bezier(.25,1,.4,1);text-align:center}
+.overlay.show .sheet{transform:translateY(0)}
+.sheet-handle{width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,0.12);margin:0 auto 20px}
+.sheet-badge{display:inline-block;background:linear-gradient(90deg,#8B1530,var(--pink));color:#fff;font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;padding:5px 16px;border-radius:100px;margin-bottom:14px}
+.sheet-title{font-size:13px;font-weight:500;color:var(--soft);margin-bottom:3px}
+.sheet-sub{font-size:11px;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:var(--soft);margin-bottom:12px}
+.sheet-price{display:flex;align-items:flex-start;justify-content:center;gap:2px;margin-bottom:4px}
+.sheet-price .r{font-size:15px;font-weight:700;color:var(--text);padding-top:12px}
+.sheet-price .n{font-family:'Bebas Neue',sans-serif;font-size:68px;line-height:1;letter-spacing:-2px;color:var(--text)}
+.sheet-price .c{font-family:'Bebas Neue',sans-serif;font-size:32px;padding-top:12px;color:#ddd}
+.sheet-old{font-size:12px;color:var(--soft);text-decoration:line-through;margin-bottom:14px}
+.sheet-timer-row{display:flex;align-items:center;justify-content:center;gap:7px;font-size:12.5px;color:var(--soft);margin-bottom:14px}
+#countdown{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;color:#FF4040}
+.sheet-copy{font-size:13px;line-height:1.55;color:#b0a09a;margin-bottom:20px}
+.sheet-copy strong{color:var(--gold2);font-weight:700}
+.btn-red{display:block;width:100%;padding:16px;background:linear-gradient(135deg,#9B1530,var(--pink),#FF5580);background-size:200%;color:#fff;font-size:14px;font-weight:800;text-align:center;text-decoration:none;border:none;border-radius:12px;cursor:pointer;letter-spacing:.5px;text-transform:uppercase;box-shadow:0 4px 24px rgba(232,38,91,0.45);animation:btnShine 3s linear infinite;margin-bottom:10px;transition:transform .15s;position:relative;overflow:hidden}
+.btn-red::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,0.15) 0%,transparent 50%);pointer-events:none}
+.btn-red:active{transform:scale(.97)}
+.btn-free{display:flex;align-items:center;width:100%;padding:14px 16px;background:rgba(53,201,106,0.06);border:1.5px solid rgba(53,201,106,0.25);border-radius:12px;cursor:pointer;text-decoration:none;gap:12px;margin-bottom:16px;transition:background .2s}
+.btn-free:active{background:rgba(53,201,106,0.1)}
+.free-icon{width:36px;height:36px;border-radius:50%;background:rgba(53,201,106,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.free-text{flex:1;text-align:left}
+.free-text .lbl{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--green);display:block;margin-bottom:2px}
+.free-text .desc{font-size:13px;color:#ccc;font-weight:600}
+.free-arrow{color:var(--green);margin-left:auto;flex-shrink:0}
+.dismiss{text-align:center;font-size:12px;color:var(--soft);cursor:pointer;text-decoration:none;padding:8px}
+</style>
+</head>
+<body>
+
+<!-- ═══ PAGINA DE VENDAS (camada base) ═══ -->
+<div id="screenOffer">
+  <% if (ultimaVaga) { %>
+    <div class="lastchance-strip">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/></svg>
+      Sua ultima oportunidade · Oferta exclusiva para voce
+    </div>
+  <% } else if (oferta.strip) { %><div class="strip"><%= oferta.strip %></div><% } %>
+  <div class="header">
+    <% if (oferta.eyebrow) { %><div class="header-eyebrow"><%= oferta.eyebrow %></div><% } %>
+    <h1><%= oferta.titulo %></h1>
+  </div>
+  <div class="plans">
+
+    <div class="card card-vip">
+      <% if (oferta.vip.rec) { %><div class="rec-badge"><%= oferta.vip.rec %></div><% } %>
+      <div class="card-body">
+        <div class="plan-tag"><%= oferta.vip.tag %></div>
+        <div class="price-wrap">
+          <span class="price-r">R$</span>
+          <span class="price-main"><%= oferta.vip.preco %></span>
+          <span class="price-cents">,<%= oferta.vip.centavos %></span>
+        </div>
+        <% if (oferta.vip.badge) { %><div class="best-pill"><%= oferta.vip.badge %></div><% } %>
+        <div class="divider"></div>
+        <ul class="features">
+          <% oferta.vip.features.forEach(function(f){ %>
+          <li><span class="check-icon"><%- check %></span><%= f %></li>
+          <% }) %>
+        </ul>
+        <a href="<%= oferta.vip.btn_link || '#' %>" data-alvo="vip" class="btn btn-vip"><%= oferta.vip.btn_texto %></a>
+      </div>
+    </div>
+
+    <div class="card card-basic">
+      <div class="card-body">
+        <div class="plan-tag"><%= oferta.basico.tag %></div>
+        <div class="price-wrap">
+          <span class="price-r">R$</span>
+          <span class="price-main" style="font-size:68px"><%= oferta.basico.preco %></span>
+          <span class="price-cents">,<%= oferta.basico.centavos %></span>
+        </div>
+        <div style="margin-bottom:14px"></div>
+        <div class="divider"></div>
+        <ul class="features">
+          <% oferta.basico.features.forEach(function(f){ %>
+          <li><span class="check-icon"><%- check %></span><%= f %></li>
+          <% }) %>
+        </ul>
+        <a href="<%= oferta.basico.btn_link || '#' %>" data-alvo="basico" class="btn btn-basic"><%= oferta.basico.btn_texto %></a>
+      </div>
+    </div>
+
+  </div>
+
+  <% if (oferta.downsell.ativo) { %>
+  <div class="overlay" id="popup">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <% if (oferta.downsell.badge) { %><div class="sheet-badge"><%= oferta.downsell.badge %></div><% } %>
+      <div class="sheet-title"><%= oferta.downsell.titulo %></div>
+      <div class="sheet-sub"><%= oferta.downsell.sub %></div>
+      <div class="sheet-price">
+        <span class="r">R$</span>
+        <span class="n"><%= oferta.downsell.preco %></span>
+        <span class="c">,<%= oferta.downsell.centavos %></span>
+      </div>
+      <% if (oferta.downsell.preco_de) { %><div class="sheet-old"><%= oferta.downsell.preco_de %></div><% } %>
+      <div class="sheet-timer-row">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="#9A8A7A" stroke-width="1.2"/><path d="M7 4v3.5l2 1.2" stroke="#9A8A7A" stroke-width="1.2" stroke-linecap="round"/></svg>
+        Oferta expira em <span id="countdown">04:00</span>
+      </div>
+      <p class="sheet-copy"><%- oferta.downsell.copy %></p>
+      <a href="<%= oferta.downsell.btn_link || '#' %>" data-alvo="downsell" class="btn-red"><%= oferta.downsell.btn_texto %></a>
+      <% if (oferta.downsell.free_ativo && oferta.downsell.free_link) { %>
+      <a href="<%= oferta.downsell.free_link %>" class="btn-free">
+        <span class="free-icon">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 9l4.5 4L16 4" stroke="#35C96A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="free-text">
+          <span class="lbl"><%= oferta.downsell.free_lbl %></span>
+          <span class="desc"><%= oferta.downsell.free_desc %></span>
+        </span>
+        <span class="free-arrow">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 4l4 4-4 4" stroke="#35C96A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </a>
+      <% } %>
+      <div class="dismiss" id="closeDownsell">Sair sem garantir minha vaga</div>
+    </div>
+  </div>
+  <% } %>
+</div>
+
+<!-- ═══ TELA 0: TEMPO ESGOTOU ═══ -->
+<div id="screenIntro">
+  <div class="intro-card">
+    <div class="intro-icon">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FF5580" stroke-width="1.8">
+        <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="intro-title"><%= introTitulo %></div>
+    <div class="intro-text"><%= introTexto %></div>
+    <button class="intro-btn" id="introBtn">Continuar</button>
+  </div>
+</div>
+
+<!-- ═══ OVERLAY DA CHAMADA ═══ -->
+<div id="callOverlay">
+
+  <!-- chamada chegando -->
+  <div class="cscreen" id="screenRinging">
+    <% if (funil.model_background || funil.model_photo) { %>
+    <div class="ring-bg" style="background-image:url('<%= funil.model_background || funil.model_photo %>')"></div>
+    <% } %>
+    <div class="ring-vignette"></div>
+    <div class="ring-incoming" style="margin-top:48px">
+      <div class="ring-dot"></div>
+      <span class="ring-incoming-text">Chamada de video recebida</span>
+    </div>
+    <div class="ring-name"><%= funil.model_name || 'Chamada' %></div>
+    <div class="ring-photo-area">
+      <div class="ring-pulse-wrap">
+        <div class="ring-p2"></div><div class="ring-p1"></div>
+        <% if (funil.model_photo) { %>
+        <img class="ring-photo" src="<%= funil.model_photo %>" draggable="false">
+        <% } else { %>
+        <div class="ring-photo-ph">&#128105;</div>
+        <% } %>
+      </div>
+    </div>
+    <div class="ring-actions">
+      <button class="ring-action" id="declineBtn">
+        <div class="ring-action-circle decline">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="white"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07C9.44 17.29 7.76 15.32 6 12.65A19.65 19.65 0 0 1 3 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L9.17 9.82"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </div>
+        <span class="ring-action-label">Recusar</span>
+      </button>
+      <button class="ring-action" id="answerBtn">
+        <div class="ring-action-circle answer">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="white"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        </div>
+        <span class="ring-action-label">Aceitar</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- conectando -->
+  <div class="cscreen" id="screenConnecting">
+    <div class="conn-ring">
+      <div class="conn-ring-spinner"></div>
+      <% if (funil.model_photo) { %>
+      <img class="conn-ring-photo" src="<%= funil.model_photo %>">
+      <% } else { %>
+      <div class="conn-ring-ph">&#128105;</div>
+      <% } %>
+    </div>
+    <div class="conn-label">Conectando<span class="conn-dots"><span>.</span><span>.</span><span>.</span></span></div>
+  </div>
+
+  <!-- em chamada -->
+  <div class="cscreen" id="screenCall">
+    <% if (funil.video_url) { %>
+    <video class="call-model-video" id="callVideo" src="<%= funil.video_url %>" playsinline webkit-playsinline preload="auto"></video>
+    <% } else { %>
+    <div class="call-model-ph">&#128105;</div>
+    <% } %>
+    <div class="call-top-grad"></div>
+    <div class="call-bot-grad"></div>
+    <div class="call-topbar">
+      <div class="call-topbar-name"><%= funil.model_name || '' %></div>
+      <div class="call-timer" id="callTimer"><span class="call-timer-dot"></span>0:00</div>
+    </div>
+    <div class="pip" id="pipWrap">
+      <video id="userCamera" autoplay playsinline muted></video>
+      <div class="pip-ph" id="pipOff" style="display:none">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" stroke-width="1.5"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+      </div>
+    </div>
+    <div class="call-controls">
+      <button class="ctrl" id="camBtn">
+        <div class="ctrl-circle inactive" id="camCircle">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        </div>
+        <span class="ctrl-label" id="camLabel">Camera</span>
+      </button>
+      <button class="ctrl" id="hangupBtn">
+        <div class="ctrl-circle hangup-btn">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="white"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07C9.44 17.29 7.76 15.32 6 12.65A19.65 19.65 0 0 1 3 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L9.17 9.82"/><line x1="23" y1="1" x2="1" y2="23"/></svg>
+        </div>
+        <span class="ctrl-label">Desligar</span>
+      </button>
+      <button class="ctrl" id="micBtn">
+        <div class="ctrl-circle inactive" id="micCircle">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </div>
+        <span class="ctrl-label" id="micLabel">Microfone</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- popup final -->
+  <div class="cscreen" id="screenEnded">
+    <div class="fim-card">
+      <% if (funil.model_photo) { %>
+      <img class="fim-photo" src="<%= funil.model_photo %>" draggable="false">
+      <% } else { %>
+      <div class="fim-photo-ph">&#128105;</div>
+      <% } %>
+      <div class="fim-label">Chamada encerrada</div>
+      <div class="fim-dur" id="endedDuration">Duracao: 0:00</div>
+      <div class="fim-title"><%= fimTitulo %></div>
+      <div class="fim-text"><%= fimTexto %></div>
+      <button class="fim-btn" id="endedCta"><%= fimBtn %></button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var CFG = {
+    id: <%= funil.id %>,
+    slug: <%- JSON.stringify(funil.slug) %>,
+    tipo: <%- JSON.stringify(funil.tipo || 'completo') %>,
+    callOrdem: <%- JSON.stringify(funil.call_ordem || 'chamada_primeiro') %>,
+    introDur: <%= funil.intro_duracao || 4 %>,
+    tempoAteChamada: <%= (funil.tempo_ate_chamada == null ? 4 : funil.tempo_ate_chamada) %>,
+    backModo: <%- JSON.stringify(funil.back_modo || 'popup') %>,
+    backUrl: <%- JSON.stringify(funil.back_url || '') %>,
+    downsellTimer: <%= ultimaVaga ? 90 : ((oferta.downsell && oferta.downsell.timer) || 240) %>,
+    fimRedirectSeg: <%= (funil.fim_redirect_seg != null ? funil.fim_redirect_seg : 5) %>,
+    ultimaVaga: <%= ultimaVaga ? 'true' : 'false' %>
+  };
+
+  // ── UTM ──
+  var UTM = {};
+  (function(){
+    var p = new URLSearchParams(location.search);
+    ['utm_source','utm_medium','utm_campaign','utm_content'].forEach(function(k){
+      if (p.get(k)) UTM[k] = p.get(k);
+    });
+  })();
+
+  // ── Tracking ──
+  function track(tipo, dados){
+    try {
+      dados = dados || {};
+      if (CFG.ultimaVaga) dados.source = 'ultima-vaga'; // marca eventos da pagina de recovery
+      var body = JSON.stringify({ funil_id: CFG.id, tipo: tipo, dados: dados, utm: UTM });
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/track', new Blob([body], { type: 'application/json' }));
+      } else {
+        fetch('/api/track', { method:'POST', headers:{'Content-Type':'application/json'}, body: body, keepalive:true }).catch(function(){});
+      }
+    } catch(e){}
+  }
+
+  // ── Elementos ──
+  var el = {};
+  ['screenOffer','screenIntro','introBtn','callOverlay','screenRinging','screenConnecting',
+   'screenCall','screenEnded','callVideo','userCamera','pipOff','callTimer','endedDuration',
+   'endedCta','answerBtn','declineBtn','hangupBtn','micBtn','micCircle','micLabel',
+   'camBtn','camCircle','camLabel','popup','countdown','closeDownsell'
+  ].forEach(function(id){ el[id] = document.getElementById(id); });
+
+  var SEEN_KEY = 'postype_' + CFG.slug + '_seen';
+  var estado = 'intro';            // intro | offer | call
+  var sec = 0, timerInterval = null, camStream = null, micOn = true, camOn = true;
+  var introTimer = null, callTimer = null;
+  var chamadaFinalizada = false;   // guarda: video terminou/desligou
+
+  function fmt(s){ return Math.floor(s/60) + ':' + (s%60 < 10 ? '0' : '') + (s%60); }
+  function setScroll(on){ document.body.classList.toggle('scroll', on); }
+
+  // ── telas internas da chamada ──
+  var CALLSCREENS = ['screenRinging','screenConnecting','screenCall','screenEnded'];
+  function showCallScreen(id){
+    CALLSCREENS.forEach(function(s){ if (el[s]) el[s].style.display = 'none'; });
+    if (el[id]) el[id].style.display = (id === 'screenCall') ? 'block' : 'flex';
+  }
+
+  // ── INTRO ──
+  function showIntro(){
+    estado = 'intro';
+    el.screenIntro.style.display = 'flex';
+    setScroll(false);
+    introTimer = setTimeout(sairDoIntro, CFG.introDur * 1000);
+  }
+  function sairDoIntro(){
+    if (introTimer){ clearTimeout(introTimer); introTimer = null; }
+    el.screenIntro.style.display = 'none';
+    // chamada_primeiro: vai direto pra chamada sem mostrar a oferta antes
+    if (CFG.callOrdem === 'chamada_primeiro'){
+      tocarChamada();
+    } else {
+      showOffer();
+      agendarChamada();
+    }
+  }
+  el.introBtn && el.introBtn.addEventListener('click', sairDoIntro);
+
+  // ── PAGINA DE VENDAS ──
+  var ofertaContada = false;
+  function showOffer(){
+    estado = 'offer';
+    el.screenOffer.style.display = 'block';
+    setScroll(true);
+    window.scrollTo(0, 0);
+    if (!ofertaContada){ ofertaContada = true; track('offer_view'); }
+  }
+
+  // ── agenda a chamada (so 1x por aparelho) ──
+  function agendarChamada(){
+    if (localStorage.getItem(SEEN_KEY)) return;
+    callTimer = setTimeout(tocarChamada, CFG.tempoAteChamada * 1000);
+  }
+  function tocarChamada(){
+    estado = 'call';
+    if (el.popup) el.popup.classList.remove('show');
+    el.callOverlay.style.display = 'block';
+    setScroll(false);
+    showCallScreen('screenRinging');
+    track('call_ring');
+  }
+
+  // ── fecha a chamada e volta pra pagina de vendas ──
+  function fecharChamada(){
+    if (timerInterval){ clearInterval(timerInterval); timerInterval = null; }
+    if (el.callVideo){ try { el.callVideo.pause(); } catch(e){} }
+    if (camStream){ camStream.getTracks().forEach(function(t){ t.stop(); }); camStream = null; }
+    el.callOverlay.style.display = 'none';
+    showOffer(); // sempre chama showOffer — no modo chamada_primeiro ela sera a primeira vez; no pagina_primeiro ja estava visivel
+  }
+
+  // ── ATENDER ──
+  el.answerBtn && el.answerBtn.addEventListener('click', function(){
+    localStorage.setItem(SEEN_KEY, '1');
+    track('call_accept');
+    // destrava o video DENTRO do gesto do clique (sem isso o celular bloqueia o video com som)
+    if (el.callVideo){
+      try {
+        el.callVideo.muted = true;
+        var pUnlock = el.callVideo.play();
+        if (pUnlock && pUnlock.then){
+          pUnlock.then(function(){ el.callVideo.pause(); try { el.callVideo.currentTime = 0; } catch(e){} })
+                 .catch(function(){});
+        }
+      } catch(e){}
+    }
+    showCallScreen('screenConnecting');
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:false })
+        .then(function(s){ camStream = s; el.userCamera.srcObject = s; })
+        .catch(function(){ camOn = false; });
+    } else { camOn = false; }
+    setTimeout(entrarNaChamada, 3500);
+  });
+
+  function entrarNaChamada(){
+    showCallScreen('screenCall');
+    if (!camStream){ el.userCamera.style.display = 'none'; el.pipOff.style.display = 'flex'; updateCamBtn(); }
+    var v = el.callVideo;
+    if (v){
+      v.addEventListener('ended', function(){ finalizarChamada('complete'); });
+      v.addEventListener('error', function(){ finalizarChamada('erro'); });
+      try { v.currentTime = 0; } catch(e){}
+      v.muted = false;
+      var pPlay = v.play();
+      if (pPlay && pPlay.catch){
+        pPlay.catch(function(){
+          // se o navegador bloquear com som, toca no mudo p/ ao menos exibir a imagem
+          v.muted = true;
+          v.play().catch(function(){});
+        });
+      }
+      // SEGURANCA: se o video nao rodar em 9s, encerra (evita tela preta travada)
+      setTimeout(function(){
+        if (chamadaFinalizada) return;
+        if (!v.currentTime || v.currentTime < 0.3) finalizarChamada('erro');
+      }, 9000);
+    } else {
+      setTimeout(function(){ finalizarChamada('semvideo'); }, 8000);
+    }
+    timerInterval = setInterval(function(){
+      sec++;
+      el.callTimer.innerHTML = '<span class="call-timer-dot"></span>' + fmt(sec);
+    }, 1000);
+  }
+
+  // ── encerra a chamada -> popup final ──
+  function finalizarChamada(motivo){
+    if (chamadaFinalizada) return;
+    chamadaFinalizada = true;
+    if (timerInterval){ clearInterval(timerInterval); timerInterval = null; }
+    if (el.callVideo){ try { el.callVideo.pause(); } catch(e){} }
+    if (camStream){ camStream.getTracks().forEach(function(t){ t.stop(); }); camStream = null; }
+    if (motivo === 'hangup') track('call_hangup', { segundos: sec });
+    else track('call_complete', { motivo: motivo });
+    el.endedDuration.textContent = 'Duracao: ' + fmt(sec);
+    showCallScreen('screenEnded');
+    // auto-redirect configuravel — 0 desativa
+    if (CFG.fimRedirectSeg > 0){
+      setTimeout(fecharChamada, CFG.fimRedirectSeg * 1000);
+    }
+  }
+
+  // ── RECUSAR (nada acontece, volta pra pagina de vendas) ──
+  el.declineBtn && el.declineBtn.addEventListener('click', function(){
+    localStorage.setItem(SEEN_KEY, '1');
+    track('call_decline');
+    fecharChamada();
+  });
+
+  // ── DESLIGAR ──
+  el.hangupBtn && el.hangupBtn.addEventListener('click', function(){
+    finalizarChamada('hangup');
+  });
+
+  // ── botao do popup final -> volta pra pagina de vendas ──
+  el.endedCta && el.endedCta.addEventListener('click', fecharChamada);
+
+  // ── microfone ──
+  el.micBtn && el.micBtn.addEventListener('click', function(){
+    micOn = !micOn;
+    el.micCircle.classList.toggle('inactive', micOn);
+    el.micCircle.classList.toggle('toggled', !micOn);
+    el.micLabel.textContent = micOn ? 'Microfone' : 'Mudo';
+  });
+
+  // ── camera ──
+  function updateCamBtn(){
+    el.camCircle.classList.toggle('inactive', camOn);
+    el.camCircle.classList.toggle('toggled', !camOn);
+    el.camLabel.textContent = camOn ? 'Camera' : 'Cam. off';
+    el.userCamera.style.display = camOn ? 'block' : 'none';
+    el.pipOff.style.display = camOn ? 'none' : 'flex';
+  }
+  el.camBtn && el.camBtn.addEventListener('click', function(){
+    if (!camStream) return;
+    camOn = !camOn;
+    camStream.getVideoTracks().forEach(function(t){ t.enabled = camOn; });
+    updateCamBtn();
+  });
+
+  // ── downsell (so no botao voltar) ──
+  var downsellTimerOn = false;
+  function abrirDownsell(){
+    if (!el.popup) return;
+    el.popup.classList.add('show');
+    track('downsell_view');
+    if (!downsellTimerOn){
+      downsellTimerOn = true;
+      var s = CFG.downsellTimer;
+      function pinta(){ el.countdown.textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0'); }
+      pinta();
+      var t = setInterval(function(){ s--; if (s<=0){ clearInterval(t); s=0; } pinta(); }, 1000);
+    }
+  }
+  el.closeDownsell && el.closeDownsell.addEventListener('click', function(){
+    el.popup.classList.remove('show');
+  });
+
+  // ── botao voltar: so age na pagina de vendas ──
+  history.pushState(null, '', location.href);
+  window.addEventListener('popstate', function(){
+    history.pushState(null, '', location.href);
+    if (estado !== 'offer') return;          // intro ou chamada: prende
+    // na pagina /ultima-vaga: se popup ja esta aberto fecha; se fechado reabre (nunca redireciona)
+    if (CFG.ultimaVaga){
+      if (el.popup && el.popup.classList.contains('show')){
+        el.popup.classList.remove('show');
+      } else {
+        abrirDownsell();
+      }
+      return;
+    }
+    if (CFG.backModo === 'url' && CFG.backUrl){
+      track('offer_back', { modo:'url' });
+      location.href = CFG.backUrl;
+    } else {
+      track('offer_back', { modo:'popup' });
+      abrirDownsell();
+    }
+  });
+
+  // ── sid do navegador (cookie de sessao) — usado pra amarrar venda do webhook a este lead ──
+  var SID_CACHE = null;
+  function fetchSid(){
+    try {
+      fetch('/api/sid', { credentials: 'same-origin' })
+        .then(function(r){ return r.json(); })
+        .then(function(j){ if (j && j.sid) SID_CACHE = j.sid; })
+        .catch(function(){});
+    } catch(e){}
+  }
+  fetchSid();
+
+  function anexarSidNoLink(href, alvo){
+    if (!href || href === '#') return href;
+    if (!SID_CACHE) return href; // sem sid ainda, segue sem
+    try {
+      var src = CFG.ultimaVaga ? 'ultima-vaga' : 'funil';
+      var sep = href.indexOf('?') === -1 ? '?' : '&';
+      var extras = 'sid=' + encodeURIComponent(SID_CACHE) +
+                   '&ref=' + encodeURIComponent(SID_CACHE) +
+                   '&utm_content=postype_' + encodeURIComponent(SID_CACHE) + '_' + src +
+                   '&plano=' + encodeURIComponent(alvo || '') +
+                   '&source=' + encodeURIComponent(src);
+      return href + sep + extras;
+    } catch(e){ return href; }
+  }
+
+  // ── cliques nos planos (NUNCA abrem downsell) ──
+  document.querySelectorAll('a[data-alvo]').forEach(function(a){
+    a.addEventListener('click', function(e){
+      var alvo = this.getAttribute('data-alvo');
+      var hrefOrig = this.getAttribute('href') || '';
+      track('click', { alvo: alvo });
+      if (!hrefOrig || hrefOrig === '#'){ e.preventDefault(); return; }
+      // reescreve o href on-the-fly pra carregar o sid pra plataforma de pagamento
+      var novo = anexarSidNoLink(hrefOrig, alvo);
+      if (novo !== hrefOrig) this.setAttribute('href', novo);
+    });
+  });
+
+  // ── anti-copia ──
+  document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  // ── BOOT ──
+  function start(){
+    // pagina de recovery: ja entra na oferta com o popup aberto, nunca toca chamada
+    if (CFG.ultimaVaga){
+      track('ultima_vaga_view');
+      // marca como "ja viu chamada" pra evitar qualquer agendamento residual
+      localStorage.setItem(SEEN_KEY, '1');
+      showOffer();
+      // delay pequeno pro popup ter animacao visivel apos a pagina carregar
+      setTimeout(abrirDownsell, 250);
+      return;
+    }
+    track('view');
+    // funil "so pagina de vendas" ou lead ja recebeu a chamada -> direto pra pagina de vendas
+    if (CFG.tipo === 'pagina' || localStorage.getItem(SEEN_KEY)){
+      showOffer();
+      return;
+    }
+    if (CFG.callOrdem === 'pagina_primeiro'){
+      // Pagina de vendas abre imediatamente, chamada toca depois de X segundos
+      showOffer();
+      agendarChamada();
+    } else {
+      // chamada_primeiro: chamada toca direto, sem tela de intro
+      tocarChamada();
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
+</body>
+</html>
